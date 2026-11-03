@@ -38,8 +38,8 @@ import org.springframework.amqp.UncategorizedAmqpException;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.support.converter.MessageConversionException;
 import org.springframework.amqp.utils.JavaUtils;
-import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
 /**
@@ -144,7 +144,9 @@ public final class ProtonUtils {
 	public static org.springframework.amqp.core.Message fromProtonMessage(Message<?> message) {
 		try {
 			Object body = message.body();
-			Assert.state(body instanceof byte[], "Only binary data is supported for converting from ProtonJ message");
+			if (!(body instanceof byte[])) {
+				throw new MessageConversionException("Only binary data is supported for converting from ProtonJ message");
+			}
 			MessageBuilder messageBuilder = MessageBuilder.withBody((byte[]) body);
 
 			JavaUtils.INSTANCE
