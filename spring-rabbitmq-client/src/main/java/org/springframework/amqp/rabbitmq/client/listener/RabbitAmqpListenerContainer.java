@@ -495,10 +495,16 @@ public class RabbitAmqpListenerContainer
 	}
 
 	private boolean handleSpecialErrors(Exception ex, Consumer.Context context) {
-		if (this.exceptionStrategy.isFatal(ex)) {
+		if (ex instanceof FatalListenerExecutionException) {
 			stop();
 			context.requeue();
 			publishConsumerFailedEvent("Consumer received fatal exception during processing", true, ex);
+			return true;
+		}
+		if (this.exceptionStrategy.isFatal(ex)) {
+			context.discard();
+			LOG.warn(() -> "Discarding message(s) with a fatal processing error from configured queues "
+					+ Arrays.toString(this.queues) + "; the listener container will continue consuming");
 			return true;
 		}
 		if (ContainerUtils.shouldRequeue(this.defaultRequeue, ex, LOG.getLog())) {
