@@ -57,6 +57,12 @@ public class StatefulRetryOperationsInterceptorFactoryBean extends AbstractRetry
 		this.newMessageIdentifier = newMessageIdentifier;
 	}
 
+	/**
+	 * Set the maximum number of failed messages awaiting redelivery. Defaults to 1000.
+	 * When the cache is full, additional failed messages are rejected without requeue
+	 * rather than evicting existing retry state. They can be dead-lettered by the broker.
+	 * @param stateCacheSize the maximum number of retry states.
+	 */
 	public void setStateCacheSize(int stateCacheSize) {
 		this.stateCacheSize = stateCacheSize;
 	}
