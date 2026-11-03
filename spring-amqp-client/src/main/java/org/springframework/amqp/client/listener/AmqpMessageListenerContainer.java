@@ -9,7 +9,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -40,6 +43,7 @@ import org.springframework.amqp.core.AmqpAcknowledgment;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageListener;
 import org.springframework.amqp.core.MessageListenerContainer;
+import org.springframework.amqp.support.converter.MessageConversionException;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.aop.support.DefaultPointcutAdvisor;
 import org.springframework.beans.factory.BeanNameAware;
@@ -524,7 +528,17 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 				replenishCreditOperation.run();
 			}
 			else if (!acknowledged.get()) {
-				releaseFailedDelivery(delivery, replenishCreditOperation);
+				if (isConversionFailure(ex)) {
+					try {
+						delivery.disposition(DeliveryState.rejected(null, null), true);
+					}
+					finally {
+						replenishCreditOperation.run();
+					}
+				}
+				else {
+					releaseFailedDelivery(delivery, replenishCreditOperation);
+				}
 			}
 			throw ex;
 		}
@@ -555,6 +569,18 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 		finally {
 			this.lock.unlock();
 		}
+	}
+
+	private static boolean isConversionFailure(Throwable exception) {
+		Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+		Throwable cause = exception;
+		while (cause != null && visited.add(cause)) {
+			if (cause instanceof MessageConversionException) {
+				return true;
+			}
+			cause = cause.getCause();
+		}
+		return false;
 	}
 
 	private static void releaseFailedDelivery(Delivery delivery, Runnable replenishCreditOperation) {
@@ -695,7 +721,10 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 						catch (Exception ex) {
 							if (this.running) {
 								AmqpException amqpException = ProtonUtils.toAmqpException(ex);
-								if (!handleError(amqpException)) {
+								if (isConversionFailure(ex)) {
+									handleConversionError(amqpException);
+								}
+								else if (!handleError(amqpException)) {
 									throw amqpException;
 								}
 							}
@@ -715,6 +744,17 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 					closeReceiver();
 					removeConsumer(this.queue, this);
 				}
+			}
+		}
+
+		private void handleConversionError(AmqpException ex) {
+			try {
+				if (!handleError(ex)) {
+					LOG.error(ex, () -> "Failed to convert delivery from: " + this.queue);
+				}
+			}
+			catch (RuntimeException handlerException) {
+				LOG.error(handlerException, () -> "Error handler failed after conversion failure from: " + this.queue);
 			}
 		}
 
