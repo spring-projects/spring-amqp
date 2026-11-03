@@ -6,6 +6,9 @@
 package org.springframework.amqp.rabbit.config;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import org.aopalliance.intercept.MethodInvocation;
@@ -14,6 +17,7 @@ import org.assertj.core.api.MapAssert;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.ImmediateAcknowledgeAmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.config.StatefulRetryOperationsInterceptor.RetryState;
@@ -346,6 +350,67 @@ class StatefulRetryOperationsInterceptorTests {
 		then(messageRecoverer).shouldHaveNoMoreInteractions();
 		assertThatCache(interceptor).isEmpty();
 		then(listInvocation).should(times(1)).proceed();
+	}
+
+	@Test
+	void cacheOverflowRejectsFailureWithoutEvictingExistingRetryState() throws Throwable {
+		Message overflowMessage = mock();
+		MethodInvocation overflowInvocation = mock();
+		given(overflowInvocation.getArguments()).willReturn(new Object[] {"channel", overflowMessage});
+		given(this.messageKeyGenerator.getKey(this.message)).willReturn("retained");
+		given(this.messageKeyGenerator.getKey(overflowMessage)).willReturn("overflow");
+		Exception failure = new IllegalStateException("Listener failed");
+		given(this.invocation.proceed()).willThrow(failure);
+		given(overflowInvocation.proceed()).willThrow(failure);
+		MessageRecoverer recoverer = mock();
+		StatefulRetryOperationsInterceptor interceptor = new StatefulRetryOperationsInterceptor(
+				this.messageKeyGenerator, this.newMessageIdentifier, createNoRetryPolicy(), recoverer, 1);
+
+		assertThatException().isThrownBy(() -> interceptor.invoke(this.invocation)).isSameAs(failure);
+		assertThatExceptionOfType(AmqpRejectAndDontRequeueException.class)
+				.isThrownBy(() -> interceptor.invoke(overflowInvocation)).withCause(failure);
+		assertThatCache(interceptor).containsOnlyKeys("retained");
+		then(recoverer).shouldHaveNoInteractions();
+		assertThatExceptionOfType(ImmediateAcknowledgeAmqpException.class)
+				.isThrownBy(() -> interceptor.invoke(this.invocation)).withCause(failure);
+		then(recoverer).should().recover(this.message, failure);
+		then(this.invocation).should(times(1)).proceed();
+		assertThatCache(interceptor).isEmpty();
+	}
+
+	@Test
+	void concurrentFailuresCannotExceedCacheCapacity() throws Exception {
+		CountDownLatch listenerInvocations = new CountDownLatch(2);
+		StatefulRetryOperationsInterceptor interceptor = new StatefulRetryOperationsInterceptor(
+				message -> message.getMessageProperties().getMessageId(), message -> false, null, null, 1);
+		try (var executor = Executors.newFixedThreadPool(2)) {
+			var first = executor.submit(() -> invokeFailingMessage(interceptor, "first", listenerInvocations));
+			var second = executor.submit(() -> invokeFailingMessage(interceptor, "second", listenerInvocations));
+			assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder(IllegalStateException.class, AmqpRejectAndDontRequeueException.class);
+			assertThatCache(interceptor).hasSize(1);
+		}
+	}
+
+	private Class<?> invokeFailingMessage(StatefulRetryOperationsInterceptor interceptor, String messageId,
+			CountDownLatch listenerInvocations) throws Exception {
+
+		Message failedMessage = new Message(new byte[0]);
+		failedMessage.getMessageProperties().setMessageId(messageId);
+		MethodInvocation failedInvocation = mock();
+		given(failedInvocation.getArguments()).willReturn(new Object[] {"channel", failedMessage});
+		try {
+			given(failedInvocation.proceed()).willAnswer(invocation -> {
+				listenerInvocations.countDown();
+				assertThat(listenerInvocations.await(10, TimeUnit.SECONDS)).isTrue();
+				throw new IllegalStateException("Listener failed");
+			});
+			interceptor.invoke(failedInvocation);
+		}
+		catch (Throwable ex) {
+			return ex.getClass();
+		}
+		throw new AssertionError("Expected listener failure");
 	}
 
 	private RetryPolicy createNoRetryPolicy() {

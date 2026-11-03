@@ -8,7 +8,7 @@ package org.springframework.amqp.rabbit.config;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,6 +18,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.ImmediateAcknowledgeAmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.retry.MessageBatchRecoverer;
@@ -51,15 +52,7 @@ public final class StatefulRetryOperationsInterceptor implements MethodIntercept
 
 	private final int stateCacheSize;
 
-	private final Map<Object, RetryState> retryStateCache =
-			Collections.synchronizedMap(new LinkedHashMap<>(100, 0.75f, true) {
-
-				@Override
-				protected boolean removeEldestEntry(Map.Entry<Object, RetryState> eldest) {
-					return size() > StatefulRetryOperationsInterceptor.this.stateCacheSize;
-				}
-
-			});
+	private final Map<Object, RetryState> retryStateCache = Collections.synchronizedMap(new HashMap<>());
 
 	StatefulRetryOperationsInterceptor(MessageKeyGenerator messageKeyGenerator,
 			NewMessageIdentifier newMessageIdentifier, @Nullable RetryPolicy retryPolicy,
@@ -86,7 +79,7 @@ public final class StatefulRetryOperationsInterceptor implements MethodIntercept
 				return invocation.proceed();
 			}
 			catch (Throwable ex) {
-				this.retryStateCache.put(key, new RetryState(this.retryPolicy.getBackOff().start(), ex));
+				putRetryState(key, new RetryState(this.retryPolicy.getBackOff().start(), ex));
 				throw ex;
 			}
 		}
@@ -108,10 +101,20 @@ public final class StatefulRetryOperationsInterceptor implements MethodIntercept
 					return result;
 				}
 				catch (Throwable ex) {
-					this.retryStateCache.put(key, new RetryState(retryState.backOffExecution(), ex));
+					putRetryState(key, new RetryState(retryState.backOffExecution(), ex));
 					throw ex;
 				}
 			}
+		}
+	}
+
+	private void putRetryState(Object key, RetryState retryState) {
+		synchronized (this.retryStateCache) {
+			if (!this.retryStateCache.containsKey(key) && this.retryStateCache.size() >= this.stateCacheSize) {
+				throw new AmqpRejectAndDontRequeueException(
+						"Retry state cache capacity exceeded", retryState.lastException());
+			}
+			this.retryStateCache.put(key, retryState);
 		}
 	}
 
