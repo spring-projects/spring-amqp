@@ -51,6 +51,7 @@ import static org.awaitility.Awaitility.await;
  * @author Jan Mohr
  * @author Sharang Gupta
  * @author WooSeung Kim
+ * @author Ngoc Nhan
  *
  * @since 4.0
  */
