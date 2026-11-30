@@ -17,7 +17,7 @@ public interface AmqpAdmin {
 
     void declareExchanges(Exchange... exchanges);
 
-    void deleteExchange(String exchangeName);
+    boolean deleteExchange(String exchangeName);
 
     // Queue Operations
 
@@ -394,7 +394,7 @@ public Queue allArgs1() {
             .deadLetterRoutingKey("dlrk")
             .maxPriority(4)
             .lazy()
-            .leaderLocator(LeaderLocator.minLeaders)
+            .leaderLocator(LeaderLocator.balanced)
             .singleActiveConsumer()
             .build();
 }
@@ -618,31 +618,31 @@ You can control the format of the queue name used by `AnonymousQueue` instances.
 
 By default, the queue name is prefixed by `spring.gen-` followed by a base64 representation of the `UUID` -- for example: `spring.gen-MRBv9sqISkuCiPfOYfpo4g`.
 
-You can provide an `AnonymousQueue.NamingStrategy` implementation in a constructor argument.
+You can provide an javadoc:org.springframework.amqp.core.NamingStrategy[] implementation in an javadoc:org.springframework.amqp.core.AnonymousQueue#<init>(org.springframework.amqp.core.NamingStrategy)[AnonymousQueue(NamingStrategy namingStrategy)] constructor.
 The following example shows how to do so:
 
 [source, java]
 ----
 @Bean
 public Queue anon1() {
-    return new AnonymousQueue();
+    return new AnonymousQueue(); // <1>
 }
 
 @Bean
 public Queue anon2() {
-    return new AnonymousQueue(new AnonymousQueue.Base64UrlNamingStrategy("something-"));
+    return new AnonymousQueue(new Base64UrlNamingStrategy("something-")); // <2>
 }
 
 @Bean
 public Queue anon3() {
-    return new AnonymousQueue(AnonymousQueue.UUIDNamingStrategy.DEFAULT);
+    return new AnonymousQueue(UUIDNamingStrategy.DEFAULT); // <3>
 }
 ----
 
-The first bean generates a queue name prefixed by `spring.gen-` followed by a base64 representation of the `UUID` -- for
+<1> The first bean generates a queue name prefixed by `spring.gen-` followed by a base64 representation of the `UUID` -- for
 example: `spring.gen-MRBv9sqISkuCiPfOYfpo4g`.
-The second bean generates a queue name prefixed by `something-` followed by a base64 representation of the `UUID`.
-The third bean generates a name by using only the UUID (no base64 conversion) -- for example, `f20c818a-006b-4416-bf91-643590fedb0e`.
+<2> The second bean generates a queue name prefixed by `something-` followed by a base64 representation of the `UUID`.
+<3> The third bean generates a name by using only the UUID (no base64 conversion) -- for example, `f20c818a-006b-4416-bf91-643590fedb0e`.
 
 The base64 encoding uses the "`URL and Filename Safe Alphabet`" from RFC 4648.
 Trailing padding characters (`=`) are removed.
@@ -651,27 +651,27 @@ You can provide your own naming strategy, whereby you can include other informat
 
 You can specify the naming strategy when you use XML configuration.
 The `naming-strategy` attribute is present on the `<rabbit:queue>` element
-for a bean reference that implements `AnonymousQueue.NamingStrategy`.
+for a bean reference that implements javadoc:org.springframework.amqp.core.NamingStrategy[].
 The following examples show how to specify the naming strategy in various ways:
 
 [source, xml]
 ----
-<rabbit:queue id="uuidAnon" />
+<rabbit:queue id="uuidAnon" /> <!--1-->
 
-<rabbit:queue id="springAnon" naming-strategy="uuidNamer" />
+<rabbit:queue id="springAnon" naming-strategy="uuidNamer" /> <!--2-->
 
-<rabbit:queue id="customAnon" naming-strategy="customNamer" />
+<rabbit:queue id="customAnon" naming-strategy="customNamer" /> <!--3-->
 
-<bean id="uuidNamer" class="org.springframework.amqp.core.AnonymousQueue.UUIDNamingStrategy" />
+<bean id="uuidNamer" class="org.springframework.amqp.core.UUIDNamingStrategy" />
 
-<bean id="customNamer" class="org.springframework.amqp.core.AnonymousQueue.Base64UrlNamingStrategy">
+<bean id="customNamer" class="org.springframework.amqp.core.Base64UrlNamingStrategy">
     <constructor-arg value="custom.gen-" />
 </bean>
 ----
 
-The first example creates names such as `spring.gen-MRBv9sqISkuCiPfOYfpo4g`.
-The second example creates names with a String representation of a UUID.
-The third example creates names such as `custom.gen-MRBv9sqISkuCiPfOYfpo4g`.
+<1> The first example creates names such as `spring.gen-MRBv9sqISkuCiPfOYfpo4g`.
+<2> The second example creates names with a String representation of a UUID.
+<3> The third example creates names such as `custom.gen-MRBv9sqISkuCiPfOYfpo4g`.
 
 You can also provide your own naming strategy bean.
 
@@ -682,7 +682,7 @@ You can revert to the previous behavior by calling `queue.setLeaderLocator(null)
 [[declarable-recovery]]
 == Recovering Auto-Delete Declarations
 
-Normally, the `RabbitAdmin` (s) only recover queues/exchanges/bindings that are declared as beans in the application context; if any such declarations are auto-delete, they will be removed by the broker if the connection is lost.
+Normally, the `RabbitAdmin`(s) only recover queues/exchanges/bindings that are declared as beans in the application context; if any such declarations are auto-delete, they will be removed by the broker if the connection is lost.
 When the connection is re-established, the admin will redeclare the entities.
 Normally, entities created by calling `admin.declareQueue(...)`, `admin.declareExchange(...)` and `admin.declareBinding(...)` will not be recovered.
 
