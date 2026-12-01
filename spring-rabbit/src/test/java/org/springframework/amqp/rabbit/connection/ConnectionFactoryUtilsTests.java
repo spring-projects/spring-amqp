@@ -45,8 +45,8 @@ public class ConnectionFactoryUtilsTests {
 
 	@Test
 	void consumerChannelIsUsedByOneTransactionOnly() {
-		ConnectionFactory connectionFactory = mock(ConnectionFactory.class);
-		Channel consumerChannel = mock(Channel.class);
+		ConnectionFactory connectionFactory = mock();
+		Channel consumerChannel = mock();
 		Channel otherChannel = mockConnectionWithChannel(connectionFactory);
 		ConsumerChannelRegistry.registerConsumerChannel(consumerChannel, connectionFactory);
 
@@ -67,8 +67,8 @@ public class ConnectionFactoryUtilsTests {
 
 	@Test
 	void consumerChannelBoundToTransactionIsNotUsedByNewTransaction() {
-		ConnectionFactory connectionFactory = mock(ConnectionFactory.class);
-		Channel consumerChannel = mock(Channel.class);
+		ConnectionFactory connectionFactory = mock();
+		Channel consumerChannel = mock();
 		Channel otherChannel = mockConnectionWithChannel(connectionFactory);
 		ConsumerChannelRegistry.registerConsumerChannel(consumerChannel, connectionFactory);
 
@@ -87,8 +87,8 @@ public class ConnectionFactoryUtilsTests {
 
 	@Test
 	void releaseResourcesDoesNotCloseConsumerChannel() throws Exception {
-		ConnectionFactory connectionFactory = mock(ConnectionFactory.class);
-		Channel consumerChannel = mock(Channel.class);
+		ConnectionFactory connectionFactory = mock();
+		Channel consumerChannel = mock();
 		ConsumerChannelRegistry.registerConsumerChannel(consumerChannel, connectionFactory);
 
 		ConnectionFactoryUtils.releaseResources(new RabbitResourceHolder(consumerChannel, true));
@@ -100,8 +100,8 @@ public class ConnectionFactoryUtilsTests {
 	}
 
 	private static Channel mockConnectionWithChannel(ConnectionFactory connectionFactory) {
-		Connection connection = mock(Connection.class);
-		Channel channel = mock(Channel.class);
+		Connection connection = mock();
+		Channel channel = mock();
 		given(connectionFactory.createConnection()).willReturn(connection);
 		given(connection.createChannel(anyBoolean())).willReturn(channel);
 		return channel;

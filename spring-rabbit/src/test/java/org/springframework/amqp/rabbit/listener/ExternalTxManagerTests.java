@@ -226,15 +226,16 @@ public abstract class ExternalTxManagerTests {
 	 */
 	@Test
 	public void testMessageListenerRequiresNewTxDoesNotUseConsumerChannel() throws Exception {
-		ConnectionFactory mockConnectionFactory = mock(ConnectionFactory.class);
-		Connection mockConnection = mock(Connection.class);
-		final Channel consumerChannel = mock(Channel.class);
+		ConnectionFactory mockConnectionFactory = mock();
+		Connection mockConnection = mock();
+		final Channel consumerChannel = mock();
 		given(consumerChannel.isOpen()).willReturn(true);
-		final Channel innerChannel = mock(Channel.class);
+		final Channel innerChannel = mock();
 		given(innerChannel.isOpen()).willReturn(true);
 
 		final CachingConnectionFactory cachingConnectionFactory = new CachingConnectionFactory(mockConnectionFactory);
-		cachingConnectionFactory.setExecutor(mock(ExecutorService.class));
+		ExecutorService executor = mock();
+		cachingConnectionFactory.setExecutor(executor);
 		cachingConnectionFactory.setChannelCacheSize(1);
 
 		given(mockConnectionFactory.newConnection(any(ExecutorService.class), anyString())).willReturn(mockConnection);
