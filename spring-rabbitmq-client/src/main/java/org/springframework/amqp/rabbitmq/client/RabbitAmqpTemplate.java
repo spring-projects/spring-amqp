@@ -46,6 +46,7 @@ import org.springframework.util.StringUtils;
  *
  * @author Artem Bilan
  * @author Robin Collard
+ * @author WooSeung Kim
  *
  * @since 4.0
  */
@@ -363,7 +364,8 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 
 		return messageFuture
 				.orTimeout(this.completionTimeout.toMillis(), TimeUnit.MILLISECONDS)
-				.whenComplete((message, exception) -> consumer.close());
+				.whenComplete((message, exception) -> consumer.close())
+				.copy();
 	}
 
 	@Override
@@ -477,7 +479,8 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 
 		return rpcFuture
 				.orTimeout(this.completionTimeout.toMillis(), TimeUnit.MILLISECONDS)
-				.whenComplete((message, exception) -> consumer.close());
+				.whenComplete((message, exception) -> consumer.close())
+				.copy();
 	}
 
 	@SuppressWarnings("unchecked")
@@ -582,7 +585,8 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 			return rpcClient.publish(amqpMessage)
 					.thenApply((reply) -> RabbitAmqpUtils.fromAmqpMessage(reply, null))
 					.orTimeout(this.completionTimeout.toMillis(), TimeUnit.MILLISECONDS)
-					.whenComplete((replyMessage, exception) -> rpcClient.close());
+					.whenComplete((replyMessage, exception) -> rpcClient.close())
+					.copy();
 		}
 		catch (RuntimeException ex) {
 			rpcClient.close();

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpIllegalStateException;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
@@ -46,6 +47,7 @@ import static org.awaitility.Awaitility.await;
  * @author Artem Bilan
  * @author Jan Mohr
  * @author Sharang Gupta
+ * @author WooSeung Kim
  *
  * @since 4.0
  */
@@ -327,6 +329,61 @@ public class RabbitAmqpTemplateTests extends RabbitAmqpTestBase {
 	}
 
 	@Test
+	void consumerIsClosedWhenReceiveIsCancelled() {
+		String queue = "cancelled.receive";
+		this.rabbitAmqpTemplate.setCompletionTimeout(Duration.ofSeconds(1));
+
+		assertThat(this.rabbitAmqpTemplate.receive(queue).cancel(false)).isTrue();
+
+		await().untilAsserted(() ->
+				assertThat(this.admin.getQueueInfo(queue))
+						.extracting(QueueInformation::getConsumerCount)
+						.isEqualTo(0));
+	}
+
+	@Test
+	void requesterIsClosedWhenSendAndReceiveIsCancelled() {
+		String replyQueue = "cancelled.reply";
+		Message request =
+				MessageBuilder.withBody("request".getBytes(StandardCharsets.UTF_8))
+						.setReplyTo(replyQueue)
+						.build();
+		this.rabbitAmqpTemplate.setCompletionTimeout(Duration.ofSeconds(1));
+
+		assertThat(this.rabbitAmqpTemplate.sendAndReceive("cancelled.request", request).cancel(false)).isTrue();
+
+		await().untilAsserted(() ->
+				assertThat(this.admin.getQueueInfo(replyQueue))
+						.extracting(QueueInformation::getConsumerCount)
+						.isEqualTo(0));
+	}
+
+	@Test
+	void consumerIsClosedWhenReceiveAndReplyIsCancelledDuringProcessing() {
+		String queue = "cancelled.rpc";
+		this.rabbitAmqpTemplate.setCompletionTimeout(Duration.ofSeconds(5));
+		AtomicReference<CompletableFuture<Boolean>> rpcServerResult = new AtomicReference<>();
+		rpcServerResult.set(
+				this.rabbitAmqpTemplate.<String, String>receiveAndReply(queue,
+						payload -> {
+							rpcServerResult.get().cancel(false);
+							return "reply";
+						}));
+
+		assertThat(this.template.convertSendAndReceive(queue, "request"))
+				.succeedsWithin(Duration.ofSeconds(10))
+				.isEqualTo("reply");
+		assertThat(rpcServerResult.get()).isCancelled();
+
+		await().untilAsserted(() ->
+				assertThat(this.admin.getQueueInfo(queue))
+						.satisfies((queueInfo) -> {
+							assertThat(queueInfo.getConsumerCount()).isEqualTo(0);
+							assertThat(queueInfo.getMessageCount()).isEqualTo(0);
+						}));
+	}
+
+	@Test
 	void rejectedPublishPreservesFailureCause() {
 		Message acceptedMessage = new Message("accepted".getBytes(StandardCharsets.UTF_8));
 		Message rejectedMessage = new Message("rejected".getBytes(StandardCharsets.UTF_8));
@@ -370,6 +427,15 @@ public class RabbitAmqpTemplateTests extends RabbitAmqpTestBase {
 		@Bean
 		DirectExchange e1() {
 			return new DirectExchange("e1");
+		}
+
+		@Bean
+		Declarables cancelledOperationQueues() {
+			return new Declarables(
+					new Queue("cancelled.receive"),
+					new Queue("cancelled.rpc"),
+					new Queue("cancelled.request"),
+					new Queue("cancelled.reply"));
 		}
 
 		@Bean
