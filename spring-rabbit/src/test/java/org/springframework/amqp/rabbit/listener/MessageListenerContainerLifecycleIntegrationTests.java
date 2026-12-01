@@ -19,6 +19,7 @@ import org.apache.commons.logging.LogFactory;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import org.springframework.amqp.AmqpAuthenticationException;
 import org.springframework.amqp.AmqpIllegalStateException;
 import org.springframework.amqp.core.AcknowledgeMode;
 import org.springframework.amqp.core.Queue;
@@ -51,6 +52,7 @@ import static org.mockito.Mockito.spy;
  * @author Gary Russell
  * @author Gunnar Hillert
  * @author Artem Bilan
+ * @author WooSeung Kim
  *
  * @since 1.0
  *
@@ -186,7 +188,9 @@ public class MessageListenerContainerLifecycleIntegrationTests {
 		assertThatExceptionOfType(AmqpIllegalStateException.class)
 				.isThrownBy(() ->
 						doTest(MessageCount.LOW, Concurrency.LOW, TransactionMode.OFF, template, connectionFactory))
-				.withCauseExactlyInstanceOf(FatalListenerStartupException.class);
+				.havingCause()
+				.isInstanceOf(FatalListenerStartupException.class)
+				.withCauseInstanceOf(AmqpAuthenticationException.class);
 		((DisposableBean) template.getConnectionFactory()).destroy();
 	}
 
