@@ -45,7 +45,7 @@ import static org.awaitility.Awaitility.await;
  *
  * @author Norbert Wirges
  *
- * @since 4.2
+ * @since 4.0.8
  */
 class RequiresNewTransactionConsumerChannelTests extends AbstractTestContainerTests {
 

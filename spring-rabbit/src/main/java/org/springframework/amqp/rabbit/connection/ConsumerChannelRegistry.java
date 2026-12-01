@@ -94,7 +94,7 @@ public final class ConsumerChannelRegistry {
 	/**
 	 * Release the claim on the consumer channel when the transaction of the listener
 	 * container has completed.
-	 * @since 4.2
+	 * @since 4.0.8
 	 * @see #claimConsumerChannel(ConnectionFactory)
 	 */
 	public static void releaseConsumerChannelClaim() {
