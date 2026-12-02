@@ -242,16 +242,20 @@ public class SSLConnectionTests {
 	}
 
 	@Test
-	public void sslUriEnablesSslAsWell() throws Exception {
+	public void sslUriEnablesSslAsWellAndNoHostNameVerification() throws Exception {
 		RabbitConnectionFactoryBean fb = new RabbitConnectionFactoryBean();
+		ConnectionFactory rabbitCf = spy(TestUtils.<ConnectionFactory>getPropertyValue(fb, "connectionFactory"));
+		new DirectFieldAccessor(fb).setPropertyValue("connectionFactory", rabbitCf);
 		fb.setUri("amqps://guest:guest@localhost:5671");
+		fb.setEnableHostnameVerification(false);
 		fb.afterPropertiesSet();
 		ConnectionFactory connectionFactory = fb.getObject();
 		assertThat(connectionFactory.isSSL()).isTrue();
 		SslContextFactory sslContextFactory =
-				(SslContextFactory) TestUtils.getPropertyValue(connectionFactory, "sslContextFactory");
+				TestUtils.getPropertyValue(connectionFactory, "sslContextFactory");
 		SSLContext sslContext = sslContextFactory.create("test");
 		assertThat(sslContext.getProtocol()).isEqualTo("TLSv1.2");
+		verify(rabbitCf, never()).enableHostnameVerification();
 	}
 
 }
