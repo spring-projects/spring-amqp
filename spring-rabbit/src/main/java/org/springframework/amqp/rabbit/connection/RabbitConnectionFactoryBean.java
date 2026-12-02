@@ -90,6 +90,8 @@ public class RabbitConnectionFactoryBean extends AbstractFactoryBean<ConnectionF
 
 	private static final String DEFAULT_PROTOCOL;
 
+	private boolean hostnameVerification = true;
+
 	static {
 		String protocol = "TLSv1.1";
 		try {
@@ -111,7 +113,7 @@ public class RabbitConnectionFactoryBean extends AbstractFactoryBean<ConnectionF
 
 	private static final String TRUST_STORE_DEFAULT_TYPE = "JKS";
 
-	protected final ConnectionFactory connectionFactory = new ConnectionFactory();
+	protected final ConnectionFactory connectionFactory = new LocalConnectionFactory();
 
 	private final Properties sslProperties = new Properties();
 
@@ -627,6 +629,7 @@ public class RabbitConnectionFactoryBean extends AbstractFactoryBean<ConnectionF
 
 	/**
 	 * Enable server hostname verification for TLS connections.
+	 * True by default
 	 * <p>
 	 * This enables hostname verification regardless of the IO mode used (blocking or
 	 * non-blocking IO).
@@ -635,14 +638,10 @@ public class RabbitConnectionFactoryBean extends AbstractFactoryBean<ConnectionF
 	 * <code>useSslProtocol</code> methods. Requires amqp-client 5.4.0 or later.
 	 * @param enable false to disable.
 	 * @since 2.0.6
-	 * @deprecated since 4.2 in favor of relying on {@code amqp-client}'s secure-by-default TLS behavior.
-	 * Since {@code amqp-client} 5.33, {@link ConnectionFactory#useSslProtocol()}
-	 * and related methods enable hostname verification automatically, so this property has no effect.
 	 * @see ConnectionFactory#enableHostnameVerification()
 	 */
-	@Deprecated(since = "4.2", forRemoval = true)
 	public void setEnableHostnameVerification(boolean enable) {
-		// no-op: amqp-client 5.33+ enables hostname verification in useSslProtocol*
+		this.hostnameVerification = enable;
 	}
 
 	/**
@@ -857,6 +856,18 @@ public class RabbitConnectionFactoryBean extends AbstractFactoryBean<ConnectionF
 		trustManagerFactory.init((KeyStore) null);
 		sslContext.init(null, trustManagerFactory.getTrustManagers(), null);
 		this.connectionFactory.useSslProtocol(sslContext);
+	}
+
+	/**
+	 * Workaround to propagate hostname verification until RabbitMQ Client 6.0 with explicit API.
+	 */
+	private final class LocalConnectionFactory extends ConnectionFactory {
+
+		@Override
+		protected void useSslProtocol(SSLContext context, boolean hostnameVerification) {
+			super.useSslProtocol(context, RabbitConnectionFactoryBean.this.hostnameVerification);
+		}
+
 	}
 
 }

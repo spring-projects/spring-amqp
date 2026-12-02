@@ -97,6 +97,7 @@ public class AmqpAppenderTests {
 	public void testSslConfigurationWithAlgorithm() {
 		AmqpAppender appender = new AmqpAppender();
 		appender.setUseSsl(true);
+		appender.setVerifyHostname(false);
 		String sslAlgorithm = "TLSv2";
 		appender.setSslAlgorithm(sslAlgorithm);
 
@@ -106,6 +107,7 @@ public class AmqpAppenderTests {
 		verifyDefaultHostProperties(bean);
 		verify(bean).setUseSSL(true);
 		verify(bean).setSslAlgorithm(sslAlgorithm);
+		verify(bean).setEnableHostnameVerification(false);
 	}
 
 	@Test
