@@ -127,6 +127,7 @@ import static org.mockito.Mockito.verify;
  * @author Gary Russell
  * @author Gunnar Hillert
  * @author Artem Bilan
+ * @author WooSeung Kim
  */
 @SpringJUnitConfig
 @RabbitAvailable({RabbitTemplateIntegrationTests.ROUTE, RabbitTemplateIntegrationTests.REPLY_QUEUE_NAME,
@@ -257,6 +258,19 @@ public class RabbitTemplateIntegrationTests {
 		this.template.convertAndSend(ROUTE, "nonblock");
 		String out = await().until(() -> (String) this.template.receiveAndConvert(ROUTE), str -> str != null);
 		assertThat(out).isEqualTo("nonblock");
+		assertThat(this.template.receive(ROUTE)).isNull();
+	}
+
+	@Test
+	public void testReceiveUnknownDeliveryMode() {
+		this.template.execute(channel -> {
+			channel.basicPublish("", ROUTE, new BasicProperties.Builder().deliveryMode(0).build(),
+					"unknownMode".getBytes());
+			return null;
+		});
+		Message received = this.template.receive(ROUTE, 10_000);
+		assertThat(received).isNotNull();
+		assertThat(received.getBody()).isEqualTo("unknownMode".getBytes());
 		assertThat(this.template.receive(ROUTE)).isNull();
 	}
 
