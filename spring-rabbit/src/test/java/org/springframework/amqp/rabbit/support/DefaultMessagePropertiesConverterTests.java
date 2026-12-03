@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author Gary Russell
  * @author Johan Kaving
  * @author Artem Bilan
+ * @author WooSeung Kim
  *
  * @since 1.3
  */
@@ -204,6 +205,40 @@ public class DefaultMessagePropertiesConverterTests {
 		assertThat((Object[]) props.getHeaders().get("strings")).isEqualTo(strings);
 		assertThat(Arrays.asList((Object[]) props.getHeaders().get("objects")).toString()).isEqualTo("[FooAsAString]");
 		assertThat(props.getDeliveryMode()).isNull();
+	}
+
+	@Test
+	public void inboundDeliveryModeOutsideOneOrTwoIsIgnored() {
+		BasicProperties zero = new BasicProperties.Builder()
+				.deliveryMode(0)
+				.contentType("text/plain")
+				.build();
+		MessageProperties converted = this.messagePropertiesConverter.toMessageProperties(zero, this.envelope, "UTF-8");
+		assertThat(converted.getReceivedDeliveryMode()).isNull();
+		assertThat(converted.getDeliveryMode()).isNull();
+		assertThat(converted.getContentType()).isEqualTo("text/plain");
+
+		BasicProperties three = new BasicProperties.Builder().deliveryMode(3).build();
+		converted = this.messagePropertiesConverter.toMessageProperties(three, this.envelope, "UTF-8");
+		assertThat(converted.getReceivedDeliveryMode()).isNull();
+
+		BasicProperties other = new BasicProperties.Builder().deliveryMode(255).build();
+		converted = this.messagePropertiesConverter.toMessageProperties(other, this.envelope, "UTF-8");
+		assertThat(converted.getReceivedDeliveryMode()).isNull();
+
+		BasicProperties persistent = new BasicProperties.Builder().deliveryMode(2).build();
+		converted = this.messagePropertiesConverter.toMessageProperties(persistent, this.envelope, "UTF-8");
+		assertThat(converted.getReceivedDeliveryMode()).isEqualTo(MessageDeliveryMode.PERSISTENT);
+		assertThat(converted.getDeliveryMode()).isNull();
+
+		BasicProperties nonPersistent = new BasicProperties.Builder().deliveryMode(1).build();
+		converted = this.messagePropertiesConverter.toMessageProperties(nonPersistent, this.envelope, "UTF-8");
+		assertThat(converted.getReceivedDeliveryMode()).isEqualTo(MessageDeliveryMode.NON_PERSISTENT);
+
+		BasicProperties absent = new BasicProperties.Builder().contentType("text/plain").build();
+		converted = this.messagePropertiesConverter.toMessageProperties(absent, this.envelope, "UTF-8");
+		assertThat(converted.getReceivedDeliveryMode()).isNull();
+		assertThat(converted.getContentType()).isEqualTo("text/plain");
 	}
 
 	@Test

@@ -37,6 +37,7 @@ import org.springframework.util.StringUtils;
  * @author Ngoc Nhan
  * @author Johan Kaving
  * @author Raul Avila
+ * @author WooSeung Kim
  *
  * @since 1.0
  */
@@ -139,7 +140,12 @@ public class DefaultMessagePropertiesConverter implements MessagePropertiesConve
 		target.setType(source.getType());
 		Integer deliveryMode = source.getDeliveryMode();
 		if (deliveryMode != null) {
-			target.setReceivedDeliveryMode(MessageDeliveryMode.fromInt(deliveryMode));
+			if (deliveryMode == 1 || deliveryMode == 2) {
+				target.setReceivedDeliveryMode(MessageDeliveryMode.fromInt(deliveryMode));
+			}
+			else {
+				LOGGER.warn("Ignoring unknown 'deliveryMode' property: " + deliveryMode);
+			}
 		}
 		target.setDeliveryMode(null);
 		target.setExpiration(source.getExpiration());
