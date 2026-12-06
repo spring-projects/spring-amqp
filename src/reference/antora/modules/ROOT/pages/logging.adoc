@@ -277,8 +277,9 @@ Starting with 2.2.4, the log4j2 `AmqpAppender` can be extended using `@PluginBui
 public class MyEnhancedAppender extends AmqpAppender {
 
 	public MyEnhancedAppender(String name, Filter filter, Layout<? extends Serializable> layout,
-			boolean ignoreExceptions, AmqpManager manager, BlockingQueue<Event> eventQueue, String thing1, String thing2) {
-		super(name, filter, layout, ignoreExceptions, manager, eventQueue);
+			boolean ignoreExceptions, AmqpManager manager, BlockingQueue<Event> eventQueue) {
+		super(name, filter, layout, ignoreExceptions, Property.EMPTY_ARRAY, manager, eventQueue);
+	}
 
 	@Override
 	public Message postProcessMessageBeforeSend(Message message, Event event) {

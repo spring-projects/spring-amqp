@@ -48,7 +48,7 @@ public class ExampleExternalTransactionAmqpConfiguration {
         container.setConnectionFactory(rabbitConnectionFactory());
         container.setTransactionManager(transactionManager());
         container.setChannelTransacted(true);
-        container.setQueueName("some.queue");
+        container.setQueueNames("some.queue");
         container.setMessageListener(exampleListener());
         return container;
     }
