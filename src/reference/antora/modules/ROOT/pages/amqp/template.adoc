@@ -275,7 +275,7 @@ Boolean result = this.template.invoke(t -> {
         log.info("Ack: " + tag + ":" + multiple);
 }, (tag, multiple) -> {
         log.info("Nack: " + tag + ":" + multiple);
-}));
+});
 ----
 
 IMPORTANT: Scoped operations are bound to a thread.

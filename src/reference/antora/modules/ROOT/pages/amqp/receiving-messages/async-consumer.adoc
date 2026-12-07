@@ -103,7 +103,7 @@ This interface facilitates convenient configuration of the adapter by using Java
 new MessageListenerAdapter((ReplyingMessageListener<String, String>) data -> {
     ...
     return result;
-}));
+});
 ----
 
 Starting with version 2.2, the `buildListenerArguments(Object)` has been deprecated and new `buildListenerArguments(Object, Channel, Message)` one has been introduced instead.
@@ -188,7 +188,7 @@ public class ExampleAmqpConfiguration {
     public SimpleMessageListenerContainer messageListenerContainer() {
         SimpleMessageListenerContainer container = new SimpleMessageListenerContainer();
         container.setConnectionFactory(rabbitConnectionFactory());
-        container.setQueueName("some.queue");
+        container.setQueueNames("some.queue");
         container.setMessageListener(exampleListener());
         return container;
     }

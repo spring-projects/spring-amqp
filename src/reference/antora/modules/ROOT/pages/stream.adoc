@@ -204,10 +204,10 @@ A new factory bean is also provided to create a stateless retry interceptor with
 [source, java]
 ----
 @Bean
-public StreamRetryOperationsInterceptorFactoryBean sfb(RetryTemplate retryTemplate) {
+public StreamRetryOperationsInterceptorFactoryBean sfb(RetryPolicy retryPolicy) {
     StreamRetryOperationsInterceptorFactoryBean rfb =
             new StreamRetryOperationsInterceptorFactoryBean();
-    rfb.setRetryOperations(retryTemplate);
+    rfb.setRetryPolicy(retryPolicy);
     rfb.setStreamMessageRecoverer((msg, context, throwable) -> {
         ...
     });

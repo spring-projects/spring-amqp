@@ -9,7 +9,7 @@ Assuming our `processOrder` method should now return an `OrderStatus`, we can wr
 
 [source,java]
 ----
-@RabbitListener(destination = "myQueue")
+@RabbitListener(queues = "myQueue")
 @SendTo("status")
 public OrderStatus processOrder(Order order) {
     // order processing
@@ -22,7 +22,7 @@ If you need to set additional headers in a transport-independent manner, you cou
 [source,java]
 ----
 
-@RabbitListener(destination = "myQueue")
+@RabbitListener(queues = "myQueue")
 @SendTo("status")
 public Message<OrderStatus> processOrder(Order order) {
     // order processing
@@ -43,7 +43,7 @@ factory.setBeforeSendReplyPostProcessors(msg -> {
             msg.getMessageProperties().getTargetBean().getClass().getSimpleName());
     msg.getMessageProperties().setHeader("calledMethod",
             msg.getMessageProperties().getTargetMethod().getName());
-    return m;
+    return msg;
 });
 ----
 
