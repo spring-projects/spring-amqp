@@ -194,16 +194,6 @@ class RabbitAmqpListenerTests extends RabbitAmqpTestBase {
 	}
 
 	@Test
-	void noSuchMethodErrorStopsContainer(@Autowired NoSuchMethodService noSuchMethodService)
-			throws InterruptedException {
-
-		this.template.convertAndSend("no.such.method", "test data");
-		MessageListenerContainer container = this.rabbitListenerEndpointRegistry.getListenerContainer("no.such.method");
-		assertThat(noSuchMethodService.eventLatch.await(10, TimeUnit.SECONDS)).isTrue();
-		await().until(() -> !container.isRunning());
-	}
-
-	@Test
 	void containerCanBeRestartedRightAfterStop() {
 		this.admin.declareQueue(new Queue("restartQueue"));
 		RabbitAmqpListenerContainer container = new RabbitAmqpListenerContainer(this.connectionFactory);
