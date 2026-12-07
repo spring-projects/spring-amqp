@@ -31,7 +31,7 @@ Several other events are published at various stages of the container lifecycle:
 
 * `AsyncConsumerStartedEvent`: When the consumer is started.
 * `AsyncConsumerRestartedEvent`: When the consumer is restarted after a failure - `SimpleMessageListenerContainer` only.
-* `AsyncConsumerTerminatedEvent`: When a consumer is stopped normally.
+* `ListenerContainerConsumerTerminatedEvent`: When a consumer is stopped normally.
 * `AsyncConsumerStoppedEvent`: When the consumer is stopped - `SimpleMessageListenerContainer` only.
 * `ConsumeOkEvent`: When a `consumeOk` is received from the broker, contains the queue name and `consumerTag`
 * `ListenerContainerIdleEvent`: See xref:amqp/receiving-messages/idle-containers.adoc[Detecting Idle Asynchronous Consumers].

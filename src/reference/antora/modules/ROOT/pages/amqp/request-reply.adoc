@@ -29,7 +29,7 @@ This exception has `returnedMessage`, `replyCode`, and `replyText` properties, a
 
 NOTE: This feature uses publisher returns.
 You can enable it by setting `publisherReturns` to `true` on the `CachingConnectionFactory` (see xref:amqp/connections.adoc#cf-pub-conf-ret[Publisher Confirms and Returns]).
-Also, you must not have registered your own `ReturnCallback` with the `RabbitTemplate`.
+Also, you must not have registered your own `ReturnsCallback` with the `RabbitTemplate`.
 
 Starting with version 2.1.2, a `replyTimedOut` method has been added, letting subclasses be informed of the timeout so that they can clean up any retained state.
 
@@ -61,7 +61,7 @@ The template still takes care of correlating the replies, so there is no danger 
 If you want to revert to the previous behavior, set the `useDirectReplyToContainer` (`direct-reply-to-container` when using XML configuration) property to false.
 
 The `AsyncRabbitTemplate` has no such option.
-It always used a `DirectReplyToContainer` for replies when direct reply-to is used.
+It always used a `DirectReplyToMessageListenerContainer` for replies when direct reply-to is used.
 
 Note that the container holds a channel for the duration of each in-flight exchange; this matters when the connection factory pools channels.
 See xref:amqp/connections.adoc#pooledchannelconnectionfactory[`PooledChannelConnectionFactory`].
@@ -123,7 +123,7 @@ The `reply-address` has precedence over `reply-queue`.
 When only `reply-address` is in use, the `<reply-listener>` must be configured as a separate `<listener-container>` component.
 The `reply-address` and `reply-queue` (or `queues` attribute on the `<listener-container>`) must refer to the same queue logically.
 
-With this configuration, a `SimpleListenerContainer` is used to receive the replies, with the `RabbitTemplate` being the `MessageListener`.
+With this configuration, a `SimpleMessageListenerContainer` is used to receive the replies, with the `RabbitTemplate` being the `MessageListener`.
 When defining a template with the `<rabbit:template/>` namespace element, as shown in the preceding example, the parser defines the container and wires in the template as the listener.
 
 NOTE: When the template does not use a fixed `replyQueue` (or is using direct reply-to -- see xref:amqp/request-reply.adoc#direct-reply-to[RabbitMQ Direct reply-to]), a listener container is not needed.

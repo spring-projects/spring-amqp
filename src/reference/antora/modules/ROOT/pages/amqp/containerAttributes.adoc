@@ -123,7 +123,7 @@ a|
 (N/A)
 
 |The strategy used when debatchng messages.
-Default `SimpleDebatchingStrategy`.
+Default `SimpleBatchingStrategy`.
 See xref:amqp/sending-messages.adoc#template-batching[Batching] and xref:amqp/receiving-messages/batch.adoc[@RabbitListener with Batching].
 
 a|image::tickmark.png[]
@@ -258,7 +258,7 @@ a|image::tickmark.png[]
 a|image::tickmark.png[]
 a|
 
-|[[debatchingEnabled]]<<debatchingEnabled,`debatchingEnabled`>> +
+|[[debatchingEnabled]]<<debatchingEnabled,`deBatchingEnabled`>> +
 (N/A)
 
 |When true, the listener container will debatch batched messages and invoke the listener with each message from the batch.
@@ -569,7 +569,7 @@ a|
 a|The number of unacknowledged messages that can be outstanding at each consumer.
 The higher this value is, the faster the messages can be delivered, but the higher the risk of non-sequential processing.
 Ignored if the `acknowledgeMode` is `NONE`.
-This is increased, if necessary, to match the `batchSize` or `messagePerAck`.
+This is increased, if necessary, to match the `batchSize` or `messagesPerAck`.
 Defaults to 250 since 2.0.
 You can set it to 1 to revert to the previous behavior.
 

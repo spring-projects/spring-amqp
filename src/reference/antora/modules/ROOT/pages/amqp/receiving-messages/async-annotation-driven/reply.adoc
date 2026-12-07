@@ -33,7 +33,7 @@ public Message<OrderStatus> processOrder(Order order) {
 }
 ----
 
-Alternatively, you can use a `MessagePostProcessor` in the `beforeSendReplyMessagePostProcessors` container factory property to add more headers.
+Alternatively, you can use a `MessagePostProcessor` in the `beforeSendReplyPostProcessors` container factory property to add more headers.
 Starting with version 2.2.3, the called bean/method is made available in the reply message, which can be used in a message post processor to communicate the information back to the caller:
 
 [source, java]

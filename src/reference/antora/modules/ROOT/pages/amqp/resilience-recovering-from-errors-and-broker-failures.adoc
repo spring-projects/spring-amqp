@@ -133,7 +133,7 @@ Starting with version 2.1, an `ImmediateRequeueAmqpException` is introduced to p
 
 Often, a combination of both techniques is used.
 You can use a `StatefulRetryOperationsInterceptor` in the advice chain with a `MessageRecoverer` that throws an `AmqpRejectAndDontRequeueException`.
-The `MessageRecover` is called when all retries have been exhausted.
+The `MessageRecoverer` is called when all retries have been exhausted.
 The `RejectAndDontRequeueRecoverer` does exactly that.
 The default `MessageRecoverer` consumes the errant message and emits a `WARN` message.
 
