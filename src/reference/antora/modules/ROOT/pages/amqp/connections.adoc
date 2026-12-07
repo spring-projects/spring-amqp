@@ -251,7 +251,7 @@ This will override any settings of the `addresses` and `host/port` properties.
 [[naming-connections]]
 == Naming Connections
 
-Starting with version 1.7, a `ConnectionNameStrategy` is provided for the injection into the `AbstractionConnectionFactory`.
+Starting with version 1.7, a `ConnectionNameStrategy` is provided for the injection into the `AbstractConnectionFactory`.
 The generated name is used for the application-specific identification of the target RabbitMQ connection.
 The connection name is displayed in the management UI if the RabbitMQ server supports it.
 This value does not have to be unique and cannot be used as a connection identifier -- for example, in HTTP API requests.

@@ -254,7 +254,7 @@ The number of keys must equal the number of partitions.
 [[producing-to-a-superstream]]
 === Producing to a SuperStream
 
-You must add a `superStreamRoutingFunction` to the `RabbitStreamTemplate`:
+You must add a `superStreamRouting` function to the `RabbitStreamTemplate`:
 
 [source, java]
 ----
@@ -323,6 +323,6 @@ To add tags to timers/traces, configure a custom `RabbitStreamTemplateObservatio
 
 The default implementations add the `name` tag for template observations and `listener.id` tag for containers.
 
-You can either subclass `DefaultRabbitStreamTemplateObservationConvention` or `DefaultStreamRabbitListenerObservationConvention` or provide completely new implementations.
+You can either subclass `DefaultRabbitStreamTemplateObservationConvention` or `DefaultRabbitStreamListenerObservationConvention` or provide completely new implementations.
 
 See xref:appendix/micrometer.adoc[Micrometer Observation Documentation] for more details.

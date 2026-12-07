@@ -4,7 +4,7 @@
 A number of extension points exist.
 They let you perform some processing on a message, either before it is sent to RabbitMQ or immediately after it is received.
 
-As can be seen in xref:amqp/message-converters.adoc[Message Converters], one such extension point is in the `AmqpTemplate` `convertAndReceive` operations, where you can provide a `MessagePostProcessor`.
+As can be seen in xref:amqp/message-converters.adoc[Message Converters], one such extension point is in the `AmqpTemplate` `convertAndSend` operations, where you can provide a `MessagePostProcessor`.
 For example, after your POJO has been converted, the `MessagePostProcessor` lets you set custom headers or properties on the `Message`.
 
 Starting with version 1.4.2, additional extension points have been added to the `RabbitTemplate` - `setBeforePublishPostProcessors()` and `setAfterReceivePostProcessors()`.

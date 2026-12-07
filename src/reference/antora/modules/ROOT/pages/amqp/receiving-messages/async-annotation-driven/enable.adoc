@@ -22,7 +22,7 @@ public class AppConfig {
 }
 ----
 
-Since version 2.0, a `DirectMessageListenerContainerFactory` is also available.
+Since version 2.0, a `DirectRabbitListenerContainerFactory` is also available.
 It creates `DirectMessageListenerContainer` instances.
 
 NOTE: For information to help you choose between `SimpleRabbitListenerContainerFactory` and `DirectRabbitListenerContainerFactory`, see xref:amqp/receiving-messages/choose-container.adoc[Choosing a Container].
@@ -50,7 +50,7 @@ The `RecoveryCallback` is invoked when retries are exhausted.
 If you prefer XML configuration, you can use the `<rabbit:annotation-driven>` element.
 Any beans annotated with `@RabbitListener` are detected.
 
-For `SimpleRabbitListenerContainer` instances, you can use XML similar to the following:
+For `SimpleMessageListenerContainer` instances, you can use XML similar to the following:
 
 [source,xml]
 ----
@@ -84,7 +84,7 @@ It supports SpEL expressions (`#{...}`) and property placeholders (`${...}`).
 Its meaning and allowed values depend on the container type, as follows:
 
 * For the `DirectMessageListenerContainer`, the value must be a single integer value, which sets the `consumersPerQueue` property on the container.
-* For the `SimpleRabbitListenerContainer`, the value can be a single integer value, which sets the `concurrentConsumers` property on the container, or it can have the form, `m-n`, where `m` is the `concurrentConsumers` property and `n` is the `maxConcurrentConsumers` property.
+* For the `SimpleMessageListenerContainer`, the value can be a single integer value, which sets the `concurrentConsumers` property on the container, or it can have the form, `m-n`, where `m` is the `concurrentConsumers` property and `n` is the `maxConcurrentConsumers` property.
 
 In either case, this setting overrides the settings on the factory.
 Previously you had to define different container factories if you had listeners that required different concurrency.
