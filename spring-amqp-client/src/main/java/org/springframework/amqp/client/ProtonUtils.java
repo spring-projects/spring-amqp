@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 
 import javax.net.ssl.SSLException;
 
+import org.apache.qpid.protonj2.client.AdvancedMessage;
 import org.apache.qpid.protonj2.client.ErrorCondition;
 import org.apache.qpid.protonj2.client.Message;
 import org.apache.qpid.protonj2.client.exceptions.ClientConnectionRemotelyClosedException;
@@ -23,6 +24,7 @@ import org.apache.qpid.protonj2.client.exceptions.ClientException;
 import org.apache.qpid.protonj2.client.exceptions.ClientLinkRemotelyClosedException;
 import org.apache.qpid.protonj2.client.exceptions.ClientResourceRemotelyClosedException;
 import org.apache.qpid.protonj2.client.exceptions.ClientSessionRemotelyClosedException;
+import org.apache.qpid.protonj2.types.messaging.Header;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.amqp.AmqpAuthenticationException;
@@ -42,6 +44,7 @@ import org.springframework.util.StringUtils;
  * Utility methods between ProtonJ and Spring API.
  *
  * @author Artem Bilan
+ * @author WooSeung Kim
  *
  * @since 4.1
  */
@@ -130,8 +133,8 @@ public final class ProtonUtils {
 			}
 
 			long timeToLive = message.timeToLive();
-			if (timeToLive > 0) {
-				messageBuilder.setExpiration("" + timeToLive);
+			if (hasTimeToLive(message, timeToLive)) {
+				messageBuilder.setExpiration(Long.toString(timeToLive));
 			}
 
 			message.forEachProperty(messageBuilder::setHeader);
@@ -148,6 +151,14 @@ public final class ProtonUtils {
 		catch (ClientException ex) {
 			throw toAmqpException(ex);
 		}
+	}
+
+	private static boolean hasTimeToLive(Message<?> message, long timeToLive) throws ClientException {
+		if (message instanceof AdvancedMessage<?> advancedMessage) {
+			Header header = advancedMessage.header();
+			return header != null && header.hasTimeToLive();
+		}
+		return timeToLive > 0;
 	}
 
 	/**
