@@ -16,6 +16,7 @@ import org.apache.qpid.protonj2.client.DeliveryState;
 import org.apache.qpid.protonj2.client.Message;
 import org.apache.qpid.protonj2.client.ReconnectOptions;
 import org.apache.qpid.protonj2.client.SenderOptions;
+import org.apache.qpid.protonj2.types.messaging.Header;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.shaded.com.fasterxml.jackson.core.JsonProcessingException;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * @author Artem Bilan
+ * @author WooSeung Kim
  *
  * @since 4.1
  */
@@ -150,6 +152,14 @@ public class AmqpClientTests extends AbstractTestContainerTests {
 	}
 
 	@Test
+	void expirationIsMappedOnlyFromPresentTimeToLive() throws Exception {
+		assertThat(receivedExpiration(Message.create(new byte[0]))).isNull();
+		assertThat(receivedExpiration(Message.create(new byte[0]).timeToLive(60000))).isEqualTo("60000");
+		assertThat(receivedExpiration(Message.create(new byte[0]).timeToLive(Header.DEFAULT_TIME_TO_LIVE)))
+				.isEqualTo("4294967295");
+	}
+
+	@Test
 	void failOnNoAddress() {
 		CompletableFuture<Boolean> sendFuture =
 				this.amqpClient
@@ -163,6 +173,18 @@ public class AmqpClientTests extends AbstractTestContainerTests {
 				.withMessage(
 						"org.springframework.amqp.client.AmqpClientNackReceivedException: " +
 								"The message was not accepted, but " + DeliveryState.Type.RELEASED);
+	}
+
+	private String receivedExpiration(Message<byte[]> message) throws Exception {
+		assertThat(this.amqpClient.send(message))
+				.succeedsWithin(Duration.ofSeconds(10))
+				.isEqualTo(Boolean.TRUE);
+
+		return this.amqpClient.from("/queues/" + TEST_SEND_QUEUE)
+				.receive()
+				.get(10, TimeUnit.SECONDS)
+				.getMessageProperties()
+				.getExpiration();
 	}
 
 	@Configuration(proxyBeanMethods = false)
