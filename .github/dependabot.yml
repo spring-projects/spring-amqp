@@ -61,37 +61,6 @@ updates:
           - org.awaitility:awaitility
           - io.freefair.aggregate-javadoc
 
-  - package-ecosystem: gradle
-    target-branch: 4.0.x
-    directory: /
-    schedule:
-      interval: weekly
-      day: saturday
-    cooldown:
-      default-days: 0
-    ignore:
-      - dependency-name: '*'
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
-    open-pull-requests-limit: 10
-    labels:
-      - 'type: dependency-upgrade'
-    groups:
-      development-dependencies:
-        update-types:
-          - patch
-        patterns:
-          - org.gradle.*
-          - io.spring.*
-          - org.antora
-          - io.micrometer:micrometer-docs-generator
-          - com.willowtreeapps.assertk:assertk-jvm
-          - org.hibernate.validator:hibernate-validator
-          - org.apache.httpcomponents.client5:httpclient5
-          - org.awaitility:awaitility
-          - io.freefair.aggregate-javadoc
-
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -125,19 +94,3 @@ updates:
         patterns:
           - '*'
 
-  - package-ecosystem: github-actions
-    target-branch: 4.0.x
-    directory: /
-    schedule:
-      interval: weekly
-      day: saturday
-    cooldown:
-      default-days: 0
-    exclude-paths:
-      - '.github/workflows/release-train-*.yml'
-    labels:
-      - 'type: task'
-    groups:
-      development-dependencies:
-        patterns:
-          - '*'
