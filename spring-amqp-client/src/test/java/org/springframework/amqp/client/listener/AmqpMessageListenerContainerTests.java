@@ -58,6 +58,8 @@ public class AmqpMessageListenerContainerTests extends AbstractTestContainerTest
 
 	static final String TEST_QUEUE_FOR_REJECT = "/queues/test_queue_for_reject";
 
+	static final String TEST_QUEUE_FOR_RESTART = "/queues/test_queue_for_restart";
+
 	static final String[] QUEUE_NAMES = {
 			TEST_QUEUE1,
 			TEST_QUEUE2
@@ -70,7 +72,8 @@ public class AmqpMessageListenerContainerTests extends AbstractTestContainerTest
 				TEST_QUEUE2,
 				TEST_QUEUE_FOR_NATIVE_PROTON,
 				TEST_QUEUE_FOR_ERRORS,
-				TEST_QUEUE_FOR_REJECT
+				TEST_QUEUE_FOR_REJECT,
+				TEST_QUEUE_FOR_RESTART
 		};
 		for (String queue : allQueueNames) {
 			RABBITMQ.execInContainer("rabbitmqadmin", "queues", "declare", "--name", queue.replaceFirst("/queues/", ""));
@@ -85,6 +88,9 @@ public class AmqpMessageListenerContainerTests extends AbstractTestContainerTest
 
 	@Autowired
 	TestConfig testConfig;
+
+	@Autowired
+	AmqpConnectionFactory connectionFactory;
 
 	@Test
 	void messagesConsumedFromAllQueues() throws InterruptedException {
@@ -187,6 +193,33 @@ public class AmqpMessageListenerContainerTests extends AbstractTestContainerTest
 		assertThat(message)
 				.extracting(Message::getBody)
 				.isEqualTo("reject".getBytes());
+	}
+
+	@Test
+	void containerCanBeRestartedRightAfterStop() throws InterruptedException {
+		BlockingQueue<Message> received = new LinkedBlockingQueue<>();
+		var container = new AmqpMessageListenerContainer(this.connectionFactory);
+		container.setQueueNames(TEST_QUEUE_FOR_RESTART);
+		container.setupMessageListener(received::add);
+		container.afterPropertiesSet();
+		container.start();
+
+		container.stop();
+		container.start();
+
+		try {
+			assertThat(this.amqpClient.to(TEST_QUEUE_FOR_RESTART).body("after restart").send())
+					.succeedsWithin(Duration.ofSeconds(10));
+
+			Message message = received.poll(10, TimeUnit.SECONDS);
+			assertThat(message)
+					.extracting(Message::getBody)
+					.isEqualTo("after restart".getBytes());
+			assertThat(container.isRunning()).isTrue();
+		}
+		finally {
+			container.stop();
+		}
 	}
 
 	@Configuration(proxyBeanMethods = false)
