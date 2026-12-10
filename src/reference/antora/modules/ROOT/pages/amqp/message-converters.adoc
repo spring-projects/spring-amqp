@@ -135,7 +135,7 @@ If an inbound message does not contain type information in `MessageProperties`, 
 [source,xml]
 ----
 <bean id="jsonConverterWithDefaultType"
-      class="o.s.amqp.support.converter.JacksonJsonMessageConverter">
+      class="org.springframework.amqp.support.converter.JacksonJsonMessageConverter">
     <property name="classMapper">
         <bean class="org.springframework.amqp.support.converter.DefaultClassMapper">
             <property name="defaultType" value="thing1.PurchaseOrder"/>
@@ -400,7 +400,8 @@ The following example configures a `ContentTypeDelegatingMessageConverter`:
 
 [source,xml]
 ----
-<bean id="contentTypeConverter" class="ContentTypeDelegatingMessageConverter">
+<bean id="contentTypeConverter"
+      class="org.springframework.amqp.support.converter.ContentTypeDelegatingMessageConverter">
     <property name="delegates">
         <map>
             <entry key="application/json" value-ref="jsonMessageConverter" />

@@ -261,7 +261,7 @@ The following example shows how to do so:
     </rabbit:bindings>
 </rabbit:direct-exchange>
 
-<rabbit:listener-container id="container2" auto-startup="false">
+<rabbit:listener-container auto-startup="false">
     <rabbit:listener id="listener2" ref="thing1" queues="otherAnon" admin="containerAdmin" />
 </rabbit:listener-container>
 
