@@ -152,7 +152,7 @@ The following listing shows examples of how to manually wire up the beans:
     <constructor-arg ref="connectionFactory" />
     <property name="exchange" value="thing1.exchange" />
     <property name="routingKey" value="thing1" />
-    <property name="replyQueue" ref="replyQ" />
+    <property name="replyAddress" value="#{replyQ.name}" />
     <property name="replyTimeout" value="600000" />
     <property name="useDirectReplyToContainer" value="false" />
 </bean>
