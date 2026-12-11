@@ -152,6 +152,7 @@ import org.springframework.util.StringUtils;
  * @author Ngoc Nhan
  * @author Jeongjun Min
  * @author Stephane Nicoll
+ * @author Dongmin Kim
  *
  * @since 1.0
  */
@@ -1316,7 +1317,7 @@ public class RabbitTemplate extends RabbitAccessor // NOSONAR type line count
 				}
 				return buildMessageFromDelivery(delivery);
 			}
-		}, obtainTargetConnectionFactory(this.receiveConnectionFactorySelectorExpression, null));
+		}, obtainTargetConnectionFactory(this.receiveConnectionFactorySelectorExpression, queueName));
 		logReceived("Received: ", message);
 		return message;
 	}
