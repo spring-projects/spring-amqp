@@ -79,33 +79,13 @@ Lists of issues addressed per release can be found in [Github](https://github.co
 * [Spring AMQP Homepage](https://spring.io/projects/spring-amqp)
 * [Spring AMQP Source](https://github.com/SpringSource/spring-amqp)
 * [Spring AMQP Samples](https://github.com/SpringSource/spring-amqp-samples)
-* [StackOverflow](https://stackoverflow.com/questions/tagged/spring-amqp)
 
 # Contributing to Spring AMQP
 
-Here are some ways for you to get involved in the community:
+Contributions are welcome!
+Please read the [Contributor Guidelines](CONTRIBUTING.md) before opening an issue or a pull request: they cover code style, commit messages, the Developer Certificate of Origin, and the build commands.
 
-* Get involved with the Spring community on Stack Overflow by responding to questions and joining the debate.
-
-* Create Github issues for bugs and new features and comment and vote on the ones that you are interested in.
-* Github is for social coding: if you want to write code, we encourage contributions through pull requests from [forks of this repository](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/fork-a-repo).
-If you want to contribute code this way, please reference the specific Github issue you are addressing.
-
-All commits must include a _Signed-off-by_ trailer at the end of each commit message to indicate that the contributor agrees to the Developer Certificate of Origin.
-For additional details, please refer to the blog post [Hello DCO, Goodbye CLA: Simplifying Contributions to Spring](https://spring.io/blog/2025/01/06/hello-dco-goodbye-cla-simplifying-contributions-to-spring).
-The DCO does not grant anyone commit rights to the main repository, but it does mean that we can accept your contributions, and you will get an author credit if we do.
-Active contributors might be asked to join the core team, and given the ability to merge pull requests.
-
-## Code Conventions and Housekeeping
-None of these is essential for a pull request, but they will all help.  They can also be added after the original pull request but before a merge.
-
-* Use the Spring Framework code format conventions from the `src/eclipse` if you are using Eclipse.
-* Make sure all new .java files to have a simple Javadoc class comment with at least an @author tag identifying you, and preferably at least a paragraph on what the class is for.
-* Add the ASF license header comment to all new .java files (copy from existing files in the project)
-* Add yourself as an @author to the .java files that you modify substantially (more than cosmetic changes).
-* Add some Javadocs and, if you change the namespace, some XSD doc elements.
-* A few unit tests would help a lot as well - someone has to do it.
-* If no-one else is using your branch, please rebase it against the current main (or other target branch in the main project).
+If you already have a fix or an idea worked out, open a pull request directly: there is no need to create an issue first just so it can be closed by that pull request.
 
 # License
 
