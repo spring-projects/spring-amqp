@@ -7,6 +7,7 @@ package org.springframework.amqp.client.listener;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -37,6 +38,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.util.MultiValueMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatException;
 
 /**
  * @author Artem Bilan
@@ -60,6 +62,10 @@ public class AmqpMessageListenerContainerTests extends AbstractTestContainerTest
 
 	static final String TEST_QUEUE_FOR_RESTART = "/queues/test_queue_for_restart";
 
+	static final String TEST_QUEUE_FOR_START = "/queues/test_queue_for_start";
+
+	static final String TEST_QUEUE_MISSING_ON_START = "/queues/test_queue_missing_on_start";
+
 	static final String[] QUEUE_NAMES = {
 			TEST_QUEUE1,
 			TEST_QUEUE2
@@ -73,7 +79,8 @@ public class AmqpMessageListenerContainerTests extends AbstractTestContainerTest
 				TEST_QUEUE_FOR_NATIVE_PROTON,
 				TEST_QUEUE_FOR_ERRORS,
 				TEST_QUEUE_FOR_REJECT,
-				TEST_QUEUE_FOR_RESTART
+				TEST_QUEUE_FOR_RESTART,
+				TEST_QUEUE_FOR_START
 		};
 		for (String queue : allQueueNames) {
 			RABBITMQ.execInContainer("rabbitmqadmin", "queues", "declare", "--name", queue.replaceFirst("/queues/", ""));
@@ -216,6 +223,40 @@ public class AmqpMessageListenerContainerTests extends AbstractTestContainerTest
 					.extracting(Message::getBody)
 					.isEqualTo("after restart".getBytes());
 			assertThat(container.isRunning()).isTrue();
+		}
+		finally {
+			container.stop();
+		}
+	}
+
+	@Test
+	void startFailureForMissingQueueCanBeRetried() throws IOException, InterruptedException {
+		BlockingQueue<Message> received = new LinkedBlockingQueue<>();
+		var container = new AmqpMessageListenerContainer(this.connectionFactory);
+		container.setQueueNames(TEST_QUEUE_FOR_START, TEST_QUEUE_MISSING_ON_START);
+		container.setupMessageListener(received::add);
+		container.afterPropertiesSet();
+		try {
+			assertThatException().isThrownBy(container::start);
+			assertThat(container.isRunning()).isFalse();
+
+			assertThat(this.amqpClient.to(TEST_QUEUE_FOR_START).body("after failed start").send())
+					.succeedsWithin(Duration.ofSeconds(10));
+			assertThat(received.poll(1, TimeUnit.SECONDS)).isNull();
+
+			RABBITMQ.execInContainer("rabbitmqadmin", "queues", "declare", "--name",
+					TEST_QUEUE_MISSING_ON_START.replaceFirst("/queues/", ""));
+			container.start();
+
+			assertThat(container.isRunning()).isTrue();
+			assertThat(this.amqpClient.to(TEST_QUEUE_MISSING_ON_START).body("after retried start").send())
+					.succeedsWithin(Duration.ofSeconds(10));
+			Message first = received.poll(10, TimeUnit.SECONDS);
+			Message second = received.poll(10, TimeUnit.SECONDS);
+			assertThat(first).isNotNull();
+			assertThat(second).isNotNull();
+			assertThat(List.of(new String(first.getBody()), new String(second.getBody())))
+					.containsExactlyInAnyOrder("after failed start", "after retried start");
 		}
 		finally {
 			container.stop();
