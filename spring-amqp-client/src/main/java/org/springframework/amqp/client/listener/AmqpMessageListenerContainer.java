@@ -304,17 +304,44 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 		this.lock.lock();
 		try {
 			if (this.queueToConsumers.isEmpty()) {
-				for (String queue : this.queues) {
-					for (int i = 0; i < this.consumersPerQueue; i++) {
-						AmqpConsumer consumer = new AmqpConsumer(queue, openReceiver(queue));
-						this.queueToConsumers.add(queue, consumer);
-						this.taskExecutor.execute(consumer);
-					}
-				}
+				MultiValueMap<String, AmqpConsumer> consumers = buildConsumers();
+				this.queueToConsumers.addAll(consumers);
+				consumers.values()
+						.stream()
+						.flatMap(List::stream)
+						.forEach(this.taskExecutor::execute);
 			}
 		}
 		finally {
 			this.lock.unlock();
+		}
+	}
+
+	private MultiValueMap<String, AmqpConsumer> buildConsumers() {
+		MultiValueMap<String, AmqpConsumer> consumers = new LinkedMultiValueMap<>();
+		try {
+			for (String queue : this.queues) {
+				for (int i = 0; i < this.consumersPerQueue; i++) {
+					consumers.add(queue, new AmqpConsumer(queue, openReceiver(queue)));
+				}
+			}
+			return consumers;
+		}
+		catch (RuntimeException ex) {
+			consumers.values()
+					.stream()
+					.flatMap(List::stream)
+					.forEach((consumer) -> closeQuietly(consumer, ex));
+			throw ex;
+		}
+	}
+
+	private static void closeQuietly(AmqpConsumer consumer, RuntimeException startException) {
+		try {
+			consumer.close();
+		}
+		catch (RuntimeException ex) {
+			startException.addSuppressed(ex);
 		}
 	}
 
