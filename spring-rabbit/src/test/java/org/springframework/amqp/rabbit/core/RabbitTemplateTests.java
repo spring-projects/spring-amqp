@@ -86,6 +86,7 @@ import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -94,6 +95,7 @@ import static org.mockito.Mockito.verify;
  * @author Artem Bilan
  * @author Mohammad Hewedy
  * @author Ngoc Nhan
+ * @author Dongmin Kim
  *
  * @since 1.0.1
  *
@@ -382,6 +384,34 @@ public class RabbitTemplateTests {
 		Mockito.verify(connectionFactory2, times(1)).createConnection();
 		Mockito.verify(connectionFactory3, times(3)).createConnection();
 		Mockito.verify(connectionFactory4, times(3)).createConnection();
+	}
+
+	@Test
+	void receiveWithTimeoutSelectsConnectionFactoryByQueueName() throws Exception {
+		Channel channel = mock();
+		willAnswer(invocation -> {
+			Consumer consumer = invocation.getArgument(3);
+			consumer.handleConsumeOk("tag");
+			return null;
+		}).given(channel).basicConsume(any(), anyBoolean(), anyMap(), any());
+		org.springframework.amqp.rabbit.connection.Connection connection = mock();
+		given(connection.createChannel(false)).willReturn(channel);
+		org.springframework.amqp.rabbit.connection.ConnectionFactory ordersConnectionFactory = mock();
+		given(ordersConnectionFactory.createConnection()).willReturn(connection);
+		org.springframework.amqp.rabbit.connection.ConnectionFactory defaultConnectionFactory = mock();
+		given(defaultConnectionFactory.createConnection()).willReturn(connection);
+
+		SimpleRoutingConnectionFactory routingConnectionFactory = new SimpleRoutingConnectionFactory();
+		routingConnectionFactory.setTargetConnectionFactories(Map.of("orders", ordersConnectionFactory));
+		routingConnectionFactory.setDefaultTargetConnectionFactory(defaultConnectionFactory);
+
+		RabbitTemplate template = new RabbitTemplate(routingConnectionFactory);
+		template.setReceiveConnectionFactorySelectorExpression(new SpelExpressionParser().parseExpression("#root"));
+
+		assertThat(template.receive("orders", 1)).isNull();
+
+		verify(ordersConnectionFactory).createConnection();
+		verify(defaultConnectionFactory, never()).createConnection();
 	}
 
 	@Test
