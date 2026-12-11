@@ -6,7 +6,9 @@
 package org.springframework.amqp.client;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -45,6 +47,7 @@ import org.springframework.util.StringUtils;
  *
  * @author Artem Bilan
  * @author WooSeung Kim
+ * @author Tanishq Choudhary
  *
  * @since 4.1
  */
@@ -55,6 +58,8 @@ public final class ProtonUtils {
 	private static final String ERROR_NOT_FOUND = "amqp:not-found";
 
 	private static final String ERROR_RESOURCE_DELETED = "amqp:resource-deleted";
+
+	private static final String PROTON_TYPES_PACKAGE = "org.apache.qpid.protonj2.types";
 
 	/**
 	 * Convert a Spring AMQP message to a ProtonJ message.
@@ -96,13 +101,37 @@ public final class ProtonUtils {
 
 			Map<String, @Nullable Object> headers = messageProperties.getHeaders();
 			for (Map.Entry<String, @Nullable Object> entry : headers.entrySet()) {
-				protonMessage.property(entry.getKey(), entry.getValue());
+				protonMessage.property(entry.getKey(), convertHeaderValueIfNecessary(entry.getValue()));
 			}
 
 			return protonMessage;
 		}
 		catch (ClientException ex) {
 			throw toAmqpException(ex);
+		}
+	}
+
+	/**
+	 * Convert a header value to a String if the value type is not supported by the ProtonJ encoder.
+	 * @param value the value.
+	 * @return the converted value.
+	 */
+	private static @Nullable Object convertHeaderValueIfNecessary(@Nullable Object value) {
+		if (value == null || (value instanceof String) || (value instanceof byte[]) // NOSONAR boolean complexity
+				|| (value instanceof Boolean) || (value instanceof Character)
+				|| (value instanceof Byte) || (value instanceof Short) || (value instanceof Integer)
+				|| (value instanceof Long) || (value instanceof Float) || (value instanceof Double)
+				|| (value instanceof UUID) || (value instanceof Date)
+				|| (value instanceof List) || (value instanceof Map)
+				|| value.getClass().getPackageName().startsWith(PROTON_TYPES_PACKAGE)) {
+
+			return value;
+		}
+		else if (value instanceof Class<?> clazz) {
+			return clazz.getName();
+		}
+		else {
+			return value.toString();
 		}
 	}
 

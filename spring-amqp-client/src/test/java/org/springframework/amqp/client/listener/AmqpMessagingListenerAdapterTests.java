@@ -5,6 +5,8 @@
 
 package org.springframework.amqp.client.listener;
 
+import java.time.Instant;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import org.apache.qpid.protonj2.client.Delivery;
@@ -15,6 +17,7 @@ import org.apache.qpid.protonj2.client.Sender;
 import org.apache.qpid.protonj2.client.Session;
 import org.apache.qpid.protonj2.client.Tracker;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import reactor.core.publisher.Mono;
 
 import org.springframework.amqp.client.AmqpConnectionFactory;
@@ -24,9 +27,14 @@ import org.springframework.amqp.core.AcknowledgeMode;
 import org.springframework.amqp.core.AmqpAcknowledgment;
 import org.springframework.amqp.listener.adapter.HandlerAdapter;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.support.DefaultMessageHandlerMethodFactory;
+import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.ReflectionUtils;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
@@ -39,6 +47,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 /**
  * @author Artem Bilan
  * @author WooSeung Kim
+ * @author Tanishq Choudhary
  *
  * @since 4.1.3
  */
@@ -81,6 +90,37 @@ class AmqpMessagingListenerAdapterTests {
 
 		verify(session, times(2)).openSender("some_address");
 		verify(sender, times(2)).close();
+	}
+
+	@Test
+	void replyHeaderOfUnsupportedTypeIsSentAsString() throws Exception {
+		Tracker tracker = mock();
+		given(tracker.remoteState()).willReturn(DeliveryState.accepted());
+		willReturn(CompletableFuture.completedFuture(tracker)).given(tracker).settlementFuture();
+
+		Sender sender = mock();
+		willReturn(CompletableFuture.completedFuture(sender)).given(sender).openFuture();
+		willReturn(tracker).given(sender).send(any());
+
+		Session session = mock();
+		given(session.openSender(anyString())).willReturn(sender);
+
+		Receiver receiver = mock();
+		given(receiver.session()).willReturn(session);
+
+		Delivery delivery = mock();
+		given(delivery.receiver()).willReturn(receiver);
+		given(delivery.<byte[]>message()).willReturn(Message.create("test".getBytes()).replyTo("some_address"));
+
+		createAdapter("messageReply").onDelivery(delivery, this.acknowledgment);
+
+		ArgumentCaptor<Message<?>> replyCaptor = ArgumentCaptor.captor();
+		verify(sender).send(replyCaptor.capture());
+		Message<?> reply = replyCaptor.getValue();
+		// A real Sender encodes the message, which fails for types not supported by AMQP
+		assertThatNoException().isThrownBy(() -> reply.toAdvancedMessage().encode(Map.of()));
+		assertThat(reply.property(MessageHeaders.CONTENT_TYPE)).isEqualTo("text/plain");
+		assertThat(reply.property("replyTime")).isEqualTo("2026-01-01T00:00:00Z");
 	}
 
 	@Test
@@ -165,6 +205,13 @@ class AmqpMessagingListenerAdapterTests {
 
 		Mono<String> emptyMono(String data) {
 			return Mono.empty();
+		}
+
+		org.springframework.messaging.Message<String> messageReply(String data) {
+			return MessageBuilder.withPayload(data.toUpperCase())
+					.setHeader(MessageHeaders.CONTENT_TYPE, MimeTypeUtils.TEXT_PLAIN)
+					.setHeader("replyTime", Instant.parse("2026-01-01T00:00:00Z"))
+					.build();
 		}
 
 	}
