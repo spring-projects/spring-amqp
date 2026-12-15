@@ -366,7 +366,8 @@ a|
 (global-qos)
 
 |When true, the `prefetchCount` is applied globally to the channel rather than to each consumer on the channel.
-See https://www.rabbitmq.com/amqp-0-9-1-reference.html#basic.qos.global[`basicQos.global`] for more information.
+See https://www.rabbitmq.com/docs/consumer-prefetch#sharing-the-limit[Multiple Consumers Sharing the Limit] for more information.
+Global QoS is deprecated in RabbitMQ: starting with RabbitMQ 4.3, it is disabled by default and the broker applies the `prefetchCount` to each consumer instead.
 
 a|image::tickmark.png[]
 a|image::tickmark.png[]
