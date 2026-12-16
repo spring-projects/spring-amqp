@@ -26,6 +26,7 @@ import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.util.TypeUtils;
 
 /**
@@ -40,6 +41,7 @@ import org.springframework.util.TypeUtils;
  *
  * @author Gary Russell
  * @author Artem Bilan
+ * @author WooSeung Kim
  *
  * @since 4.1
  */
@@ -117,7 +119,8 @@ public class MessagingMessageConverterAdapter extends MessagingMessageConverter 
 			 */
 			boolean isHeaderOrHeaders = methodParameter.hasParameterAnnotation(Header.class)
 					|| methodParameter.hasParameterAnnotation(Headers.class)
-					|| methodParameter.getParameterType().equals(MessageHeaders.class);
+					|| methodParameter.getParameterType().equals(MessageHeaders.class)
+					|| MessageHeaderAccessor.class.isAssignableFrom(methodParameter.getParameterType());
 			boolean isPayload = methodParameter.hasParameterAnnotation(Payload.class);
 			if (isHeaderOrHeaders && isPayload) {
 				LOGGER.warn(() -> this.method.getName()
