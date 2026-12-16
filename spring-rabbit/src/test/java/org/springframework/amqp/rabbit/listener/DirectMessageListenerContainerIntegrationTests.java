@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -25,6 +26,7 @@ import java.util.stream.Stream;
 
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Consumer;
+import com.rabbitmq.client.ShutdownSignalException;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -45,6 +47,7 @@ import org.springframework.amqp.core.MessageListener;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueInformation;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
+import org.springframework.amqp.rabbit.connection.ChannelListener;
 import org.springframework.amqp.rabbit.connection.Connection;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
@@ -88,6 +91,7 @@ import static org.mockito.Mockito.verify;
  * @author Alex Panchenko
  * @author Cao Weibo
  * @author Alexei Sischin
+ * @author WooSeung Kim
  *
  * @since 2.0
  *
@@ -1115,6 +1119,68 @@ public class DirectMessageListenerContainerIntegrationTests {
 		finally {
 			container.stop();
 		}
+	}
+
+	@Test
+	void monitorDoesNotCloseChannelWithRepeatedAck() {
+		CachingConnectionFactory cf = new CachingConnectionFactory("localhost");
+		List<ShutdownSignalException> channelErrors = new CopyOnWriteArrayList<>();
+		cf.addChannelListener(new ChannelListener() {
+
+			@Override
+			public void onCreate(Channel channel, boolean transactional) {
+			}
+
+			@Override
+			public void onShutDown(ShutdownSignalException signal) {
+				if (!signal.isInitiatedByApplication()) {
+					channelErrors.add(signal);
+				}
+			}
+
+		});
+		AtomicInteger monitorRuns = new AtomicInteger();
+		DirectMessageListenerContainer container = new DirectMessageListenerContainer(cf) {
+
+			@Override
+			protected void processMonitorTask() {
+				monitorRuns.incrementAndGet();
+			}
+
+		};
+		container.setQueueNames(Q1);
+		container.setMessagesPerAck(2);
+		container.setMonitorInterval(10);
+		container.setMessageListener(message -> {
+		});
+		List<Long> ackedTags = new CopyOnWriteArrayList<>();
+		AtomicBoolean ackFailed = new AtomicBoolean();
+		container.setMessageAckListener((success, deliveryTag, cause) -> {
+			if (!success) {
+				ackFailed.set(true);
+			}
+			ackedTags.add(deliveryTag);
+			if (ackedTags.size() == 1) {
+				// keep this ack in progress until the monitor has checked the consumer
+				int runs = monitorRuns.get();
+				await().until(() -> monitorRuns.get() >= runs + 2);
+			}
+		});
+		container.start();
+		try {
+			RabbitTemplate rabbitTemplate = new RabbitTemplate(cf);
+			for (int i = 0; i < 4; i++) {
+				rabbitTemplate.convertAndSend(Q1, "test");
+			}
+			await().until(() -> ackedTags.size() >= 2);
+		}
+		finally {
+			container.stop();
+			cf.destroy();
+		}
+		assertThat(ackedTags).containsExactly(2L, 4L);
+		assertThat(ackFailed).isFalse();
+		assertThat(channelErrors).isEmpty();
 	}
 
 	@Test

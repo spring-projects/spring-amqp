@@ -89,6 +89,7 @@ import org.springframework.util.backoff.BackOffExecution;
  * @author Cao Weibo
  * @author Ngoc Nhan
  * @author Hyunsik Kang
+ * @author WooSeung Kim
  *
  * @since 2.0
  *
@@ -569,12 +570,16 @@ public class DirectMessageListenerContainer extends AbstractMessageListenerConta
 					.filter(consumer -> {
 						boolean open = consumer.getChannel().isOpen() && !consumer.isAckFailed()
 								&& !consumer.targetChanged();
-						if (open && this.messagesPerAck > 1) {
+						// Do not wait for the lock: its holder may need 'consumersLock' from a MessageAckListener
+						if (open && this.messagesPerAck > 1 && consumer.lock.tryLock()) {
 							try {
 								consumer.ackIfNecessary(now);
 							}
 							catch (Exception e) {
 								this.logger.error("Exception while sending delayed ack", e);
+							}
+							finally {
+								consumer.lock.unlock();
 							}
 						}
 						return !open;
@@ -1391,7 +1396,6 @@ public class DirectMessageListenerContainer extends AbstractMessageListenerConta
 		void sendAck(long now) throws Exception { // NOSONAR
 			sendAckWithNotify(this.latestDeferredDeliveryTag, true);
 			this.lastAck = now;
-			this.pendingAcks = 0;
 		}
 
 		/**
@@ -1404,6 +1408,7 @@ public class DirectMessageListenerContainer extends AbstractMessageListenerConta
 		private void sendAckWithNotify(long deliveryTag, boolean multiple) throws Exception { // NOSONAR
 			try {
 				getChannel().basicAck(deliveryTag, multiple);
+				this.pendingAcks = 0;
 				notifyMessageAckListener(true, deliveryTag, null);
 			}
 			catch (Exception e) {
