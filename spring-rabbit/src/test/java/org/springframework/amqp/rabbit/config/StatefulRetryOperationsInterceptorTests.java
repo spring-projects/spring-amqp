@@ -7,6 +7,7 @@ package org.springframework.amqp.rabbit.config;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
@@ -383,12 +384,16 @@ class StatefulRetryOperationsInterceptorTests {
 		CountDownLatch listenerInvocations = new CountDownLatch(2);
 		StatefulRetryOperationsInterceptor interceptor = new StatefulRetryOperationsInterceptor(
 				message -> message.getMessageProperties().getMessageId(), message -> false, null, null, 1);
-		try (var executor = Executors.newFixedThreadPool(2)) {
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
 			var first = executor.submit(() -> invokeFailingMessage(interceptor, "first", listenerInvocations));
 			var second = executor.submit(() -> invokeFailingMessage(interceptor, "second", listenerInvocations));
 			assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
 					.containsExactlyInAnyOrder(IllegalStateException.class, AmqpRejectAndDontRequeueException.class);
 			assertThatCache(interceptor).hasSize(1);
+		}
+		finally {
+			executor.shutdownNow();
 		}
 	}
 
