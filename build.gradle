@@ -128,7 +128,7 @@ configure(javaProjects) { subproject ->
 	}
 
 	tasks.withType(JavaCompile) {
-		sourceCompatibility = JavaVersion.VERSION_17
+		options.release = 17
 		options.encoding = 'UTF-8'
 	}
 
