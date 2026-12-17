@@ -8,6 +8,7 @@ package org.springframework.amqp.rabbitmq.client;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.LinkedList;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
@@ -477,7 +478,7 @@ public class RabbitAmqpAdmin
 			Management.QueueInfo queueInfo = management.queueInfo(queueName);
 			QueueInformation queueInformation =
 					new QueueInformation(queueInfo.name(), queueInfo.messageCount(), queueInfo.consumerCount());
-			queueInformation.setType(queueInfo.type().name().toLowerCase());
+			queueInformation.setType(queueInfo.type().name().toLowerCase(Locale.ROOT));
 			return queueInformation;
 		}
 		catch (AmqpException.AmqpEntityDoesNotExistException ex) {

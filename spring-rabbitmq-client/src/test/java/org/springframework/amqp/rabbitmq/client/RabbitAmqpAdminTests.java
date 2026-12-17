@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junitpioneer.jupiter.DefaultLocale;
 
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
@@ -75,6 +76,7 @@ public class RabbitAmqpAdminTests extends RabbitAmqpTestBase {
 	}
 
 	@ParameterizedTest
+	@DefaultLocale("tr-TR")
 	@CsvSource(textBlock = """
 			q1,classic
 			quorum-queue,quorum
