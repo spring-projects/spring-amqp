@@ -21,19 +21,19 @@ jobs:
     steps:
 
       - name: Start RabbitMQ
-        uses: namoshek/rabbitmq-github-action@v1.2.0
+        uses: namoshek/rabbitmq-github-action@80a182e44c7f60bc3417a8689d6a24fe9d08b27b # v1.2.0
         with:
           ports: '5672:5672 15672:15672 5552:5552'
           plugins: rabbitmq_stream,rabbitmq_management
 
       - name: Checkout Spring Integration Repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: spring-projects/spring-integration
           show-progress: false
 
       - name: Set up Gradle
-        uses: spring-io/spring-gradle-build-action@v2
+        uses: spring-io/spring-gradle-build-action@99a2aa4bd02e3a216fdbc574e256ec860f791d4c # v2.0.7
 
       - name: Prepare Spring Integration project against Staging
         run: |
