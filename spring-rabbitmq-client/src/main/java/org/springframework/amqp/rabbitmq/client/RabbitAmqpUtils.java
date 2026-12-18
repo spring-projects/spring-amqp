@@ -29,6 +29,7 @@ public final class RabbitAmqpUtils {
 
 	/**
 	 * Convert {@link com.rabbitmq.client.amqp.Message} into {@link Message}.
+	 * A delivery time annotation takes precedence over the corresponding application property.
 	 * @param amqpMessage the {@link com.rabbitmq.client.amqp.Message} convert from.
 	 * @param context the {@link Consumer.Context} for manual message settlement.
 	 * @return the {@link Message} mapped from a {@link com.rabbitmq.client.amqp.Message}.
@@ -70,6 +71,13 @@ public final class RabbitAmqpUtils {
 		}
 
 		amqpMessage.forEachProperty(messageProperties::setHeader);
+		Object deliveryTime = amqpMessage.annotation(MessageProperties.DELIVERY_TIME);
+		if (deliveryTime instanceof Long epochMillis) {
+			messageProperties.setDeliveryTime(epochMillis);
+		}
+		else if (deliveryTime instanceof Date timestamp) {
+			messageProperties.setDeliveryTime(timestamp.getTime());
+		}
 
 		if (context != null) {
 			messageProperties.setAmqpAcknowledgment((status) -> {
