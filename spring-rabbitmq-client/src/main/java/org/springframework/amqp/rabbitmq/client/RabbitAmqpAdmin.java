@@ -44,6 +44,7 @@ import org.springframework.util.Assert;
  *
  * @author Artem Bilan
  * @author Ngoc Nhan
+ * @author Yingzi Zhang
  *
  * @since 4.0
  */
@@ -267,6 +268,10 @@ public class RabbitAmqpAdmin
 	}
 
 	private void doDeclareExchange(Management management, Exchange exchange) {
+		if (isDeclaringDefaultExchange(exchange)) {
+			return;
+		}
+
 		Management.ExchangeSpecification exchangeSpecification =
 				management.exchange(exchange.getName())
 						.type(exchange.isDelayed() ? RabbitAdmin.DELAYED_MESSAGE_EXCHANGE : exchange.getType())
@@ -407,6 +412,10 @@ public class RabbitAmqpAdmin
 	}
 
 	private void doDeclareBinding(Management management, Binding binding) {
+		if (binding.isDestinationQueue() && isDeclaringImplicitQueueBinding(binding)) {
+			return;
+		}
+
 		try {
 			Management.BindingSpecification bindingSpecification =
 					management.binding()
@@ -521,6 +530,14 @@ public class RabbitAmqpAdmin
 		}
 	}
 
+	private static boolean isDeclaringDefaultExchange(Exchange exchange) {
+		if (isDefaultExchange(exchange.getName())) {
+			LOG.debug("Default exchange is pre-declared by server.");
+			return true;
+		}
+		return false;
+	}
+
 	private static boolean isDeletingDefaultExchange(String exchangeName) {
 		if (isDefaultExchange(exchangeName)) {
 			LOG.warn("Default exchange cannot be deleted.");
@@ -531,6 +548,15 @@ public class RabbitAmqpAdmin
 
 	private static boolean isDefaultExchange(@Nullable String exchangeName) {
 		return exchangeName == null || RabbitAdmin.DEFAULT_EXCHANGE_NAME.equals(exchangeName);
+	}
+
+	private static boolean isDeclaringImplicitQueueBinding(Binding binding) {
+		if (isImplicitQueueBinding(binding)) {
+			LOG.debug("The default exchange is implicitly bound to every queue,"
+					+ " with a routing key equal to the queue name.");
+			return true;
+		}
+		return false;
 	}
 
 	private static boolean isRemovingImplicitQueueBinding(Binding binding) {
