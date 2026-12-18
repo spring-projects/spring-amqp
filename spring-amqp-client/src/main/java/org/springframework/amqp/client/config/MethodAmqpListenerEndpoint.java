@@ -43,6 +43,7 @@ import org.springframework.util.Assert;
  * with default values from the {@link MethodAmqpMessageListenerContainerFactory} (if any).
  *
  * @author Artem Bilan
+ * @author WooSeung Kim
  *
  * @since 4.1
  */
@@ -54,9 +55,9 @@ public class MethodAmqpListenerEndpoint extends AbstractAmqpListenerEndpoint {
 
 	private @Nullable MessageHandlerMethodFactory messageHandlerMethodFactory;
 
-	private boolean defaultRequeueRejected;
+	private @Nullable Boolean defaultRequeueRejected;
 
-	private boolean returnExceptions;
+	private @Nullable Boolean returnExceptions;
 
 	private @Nullable ReplyPostProcessor replyPostProcessor;
 
@@ -112,6 +113,11 @@ public class MethodAmqpListenerEndpoint extends AbstractAmqpListenerEndpoint {
 	}
 
 	protected boolean isDefaultRequeueRejected() {
+		return Boolean.TRUE.equals(this.defaultRequeueRejected);
+	}
+
+	@Nullable
+	Boolean getDefaultRequeueRejected() {
 		return this.defaultRequeueRejected;
 	}
 
@@ -126,6 +132,11 @@ public class MethodAmqpListenerEndpoint extends AbstractAmqpListenerEndpoint {
 	}
 
 	protected boolean isReturnExceptions() {
+		return Boolean.TRUE.equals(this.returnExceptions);
+	}
+
+	@Nullable
+	Boolean getReturnExceptions() {
 		return this.returnExceptions;
 	}
 
@@ -225,8 +236,8 @@ public class MethodAmqpListenerEndpoint extends AbstractAmqpListenerEndpoint {
 		HandlerAdapter handlerAdapter = new HandlerAdapter(invocableHandlerMethod);
 		AmqpMessagingListenerAdapter amqpMessagingListenerAdapter = new AmqpMessagingListenerAdapter(handlerAdapter);
 		amqpMessagingListenerAdapter.setBeanResolver(this.beanResolver);
-		amqpMessagingListenerAdapter.setDefaultRequeueRejected(this.defaultRequeueRejected);
-		amqpMessagingListenerAdapter.setReturnExceptions(this.returnExceptions);
+		amqpMessagingListenerAdapter.setDefaultRequeueRejected(Boolean.TRUE.equals(this.defaultRequeueRejected));
+		amqpMessagingListenerAdapter.setReturnExceptions(Boolean.TRUE.equals(this.returnExceptions));
 
 		JavaUtils.INSTANCE
 				.acceptIfNotNull(this.replyContentType, amqpMessagingListenerAdapter::setReplyContentType)

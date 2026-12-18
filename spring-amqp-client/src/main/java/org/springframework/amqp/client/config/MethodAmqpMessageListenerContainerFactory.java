@@ -40,6 +40,7 @@ import org.springframework.validation.Validator;
  * Delegates to super class if provided endpoint is not a {@link MethodAmqpListenerEndpoint}.
  *
  * @author Artem Bilan
+ * @author WooSeung Kim
  *
  * @since 4.1
  *
@@ -204,9 +205,9 @@ public class MethodAmqpMessageListenerContainerFactory extends AmqpMessageListen
 			methodEndpoint.setMessageHandlerMethodFactory(obtainMessageHandlerMethodFactory());
 
 			JavaUtils.INSTANCE
-					.acceptIfCondition(!methodEndpoint.isDefaultRequeueRejected(), this.defaultRequeueRejected,
+					.acceptOrElseIfNotNull(methodEndpoint.getDefaultRequeueRejected(), this.defaultRequeueRejected,
 							methodEndpoint::setDefaultRequeueRejected)
-					.acceptIfCondition(!methodEndpoint.isReturnExceptions(), this.returnExceptions,
+					.acceptOrElseIfNotNull(methodEndpoint.getReturnExceptions(), this.returnExceptions,
 							methodEndpoint::setReturnExceptions)
 					.acceptOrElseIfNotNull(methodEndpoint.getReplyPostProcessor(), this.replyPostProcessor,
 							methodEndpoint::setReplyPostProcessor)
