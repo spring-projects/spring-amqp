@@ -89,7 +89,7 @@ public final class RabbitAmqpUtils {
 	 * The {@link MessageProperties#getReplyTo()} is set into {@link com.rabbitmq.client.amqp.Message#replyTo(String)}.
 	 * The {@link com.rabbitmq.client.amqp.Message#correlationId(long)} is set to
 	 * {@link MessageProperties#getCorrelationId()} if present, or to {@link MessageProperties#getMessageId()}.
-	 * The {@link MessageProperties#DELIVERY_TIME} header is set as a message annotation.
+	 * The {@code x-opt-delivery-time} header is set as a message annotation.
 	 * @param message the {@link Message} convert from.
 	 * @param amqpMessage the {@link com.rabbitmq.client.amqp.Message} convert into.
 	 */
@@ -126,7 +126,7 @@ public final class RabbitAmqpUtils {
 		if (val == null) {
 			return;
 		}
-		if (MessageProperties.DELIVERY_TIME.equals(key)) {
+		if ("x-opt-delivery-time".equals(key)) {
 			amqpMessage.annotation(key, val);
 		}
 		else if (val instanceof String string) {
