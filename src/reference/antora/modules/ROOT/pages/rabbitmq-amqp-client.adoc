@@ -216,6 +216,18 @@ Then we use a default setting for `RabbitAmqpTemplate` to publish messages to th
 There are overloaded variants for those methods to send to specific exchange or queue (for send and receive).
 The `receiveAndConvert()` operations with a `ParameterizedTypeReference<T>` requires a `SmartMessageConverter` to be injected into the `RabbitAmqpTemplate`.
 
+To schedule delivery to a quorum queue on RabbitMQ 4.4 or later, set the delivery time with `MessageProperties.setDeliveryTime(...)`.
+`RabbitAmqpTemplate` maps it to the AMQP 1.0 `x-opt-delivery-time` message annotation.
+See xref:amqp/delayed-message-exchange.adoc[] for details.
+
+[source, java]
+----
+rabbitTemplate.convertAndSend("orders", "payload", message -> {
+    message.getMessageProperties().setDeliveryTime(Instant.now().plus(Duration.ofMinutes(15)));
+    return message;
+});
+----
+
 The next example demonstrate and RPC implementation with `RabbitAmqpTemplate` (assuming same RabbitMQ objects as in the previous example):
 
 [source,java]
