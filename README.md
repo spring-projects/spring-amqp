@@ -72,7 +72,7 @@ To generate IDEA metadata (.iml and .ipr files), do the following:
 
 ## Changelog
 
-Lists of issues addressed per release can be found in [Github](https://github.com/spring-projects/spring-amqp/releases).
+Lists of issues addressed per release can be found in [GitHub](https://github.com/spring-projects/spring-amqp/releases).
 
 ## Additional Resources
 
@@ -89,4 +89,4 @@ If you already have a fix or an idea worked out, open a pull request directly: t
 
 # License
 
-Spring AMQP is released under the terms of the Apache Software License Version 2.0 (see LICENSE.txt).
+Spring AMQP is released under the terms of the Apache Software License Version 2.0 (see [LICENSE](LICENSE)).
