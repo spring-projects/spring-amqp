@@ -258,10 +258,18 @@ public class RabbitAmqpTemplateTests extends RabbitAmqpTestBase {
 				MessageBuilder.withBody("regular".getBytes(StandardCharsets.UTF_8))
 						.build();
 
-		assertThat(this.template.send("q2", expiring)).succeedsWithin(Duration.ofSeconds(20));
-		assertThat(this.template.send("q2", regular)).succeedsWithin(Duration.ofSeconds(20));
+		String queue = "expiring.messages";
 
-		assertThat(this.template.receive("q2"))
+		assertThat(this.template.send(queue, expiring)).succeedsWithin(Duration.ofSeconds(20));
+
+		await().untilAsserted(() ->
+				assertThat(this.admin.getQueueInfo(queue))
+						.extracting(QueueInformation::getMessageCount)
+						.isEqualTo(0L));
+
+		assertThat(this.template.send(queue, regular)).succeedsWithin(Duration.ofSeconds(20));
+
+		assertThat(this.template.receive(queue))
 				.succeedsWithin(Duration.ofSeconds(20))
 				.satisfies((received) -> {
 					assertThat(received.getBody()).isEqualTo("regular".getBytes(StandardCharsets.UTF_8));
@@ -367,6 +375,11 @@ public class RabbitAmqpTemplateTests extends RabbitAmqpTestBase {
 		@Bean
 		Queue q2() {
 			return new Queue("q2");
+		}
+
+		@Bean
+		Queue expiringMessagesQueue() {
+			return new Queue("expiring.messages");
 		}
 
 		@Bean
