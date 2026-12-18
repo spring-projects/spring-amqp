@@ -29,6 +29,7 @@ import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.core.QueueInformation;
 import org.springframework.amqp.rabbit.core.AmqpNackReceivedException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,6 +38,7 @@ import org.springframework.util.MimeTypeUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.awaitility.Awaitility.await;
 
 /**
  * @author Artem Bilan
@@ -339,8 +341,6 @@ public class RabbitAmqpTemplateTests extends RabbitAmqpTestBase {
 									assertThat(nack.getCause()).isNotNull();
 								}));
 	}
-
-
 
 	@Configuration
 	static class Config {
