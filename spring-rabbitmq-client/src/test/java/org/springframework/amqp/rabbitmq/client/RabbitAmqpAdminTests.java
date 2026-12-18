@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
  * @author Artem Bilan
  * @author Ngoc Nhan
  * @author Sharang Gupta
+ * @author Yingzi Zhang
  *
  * @since 4.0
  */
@@ -124,6 +125,14 @@ public class RabbitAmqpAdminTests extends RabbitAmqpTestBase {
 		assertThatNoException().isThrownBy(() -> admin.deleteQueue("non-existent-queue", true, true));
 	}
 
+	@Test
+	void shouldNotDeclareDefaultExchangeAndItsImplicitBinding() {
+		Binding binding = BindingBuilder.bind(new Queue("q1")).to(DirectExchange.DEFAULT).withQueueName();
+
+		assertThatNoException().isThrownBy(() -> admin.declareExchange(DirectExchange.DEFAULT));
+		assertThatNoException().isThrownBy(() -> admin.declareBinding(binding));
+	}
+
 	@Configuration
 	public static class Config {
 
@@ -140,6 +149,11 @@ public class RabbitAmqpAdminTests extends RabbitAmqpTestBase {
 		@Bean
 		Binding b1() {
 			return BindingBuilder.bind(q1()).to(e1()).with("k1");
+		}
+
+		@Bean
+		Binding defaultExchangeBinding() {
+			return BindingBuilder.bind(q1()).to(DirectExchange.DEFAULT).withQueueName();
 		}
 
 		@Bean
