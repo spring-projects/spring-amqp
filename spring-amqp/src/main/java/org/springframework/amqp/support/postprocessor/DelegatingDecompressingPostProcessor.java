@@ -90,10 +90,7 @@ public class DelegatingDecompressingPostProcessor implements MessagePostProcesso
 			return message;
 		}
 
-		int delimAt = encoding.indexOf(':');
-		if (delimAt < 0) {
-			delimAt = encoding.indexOf(',');
-		}
+		int delimAt = AbstractDecompressingPostProcessor.findEncodingDelimiter(encoding);
 		if (delimAt > 0) {
 			encoding = encoding.substring(0, delimAt);
 		}
