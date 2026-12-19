@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.rabbitmq.client.amqp.Publisher;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -249,6 +250,35 @@ public class RabbitAmqpTemplateTests extends RabbitAmqpTestBase {
 	}
 
 	@Test
+	void scheduledMessageIsDeliveredAtItsDeliveryTime() {
+		String brokerVersion = this.connectionFactory.getConnection().connectionInfo().brokerVersion();
+		String[] version = brokerVersion.split("\\.", 3);
+		int major = Integer.parseInt(version[0]);
+		int minor = Integer.parseInt(version[1]);
+		Assumptions.assumeTrue(major > 4 || (major == 4 && minor >= 4),
+				"Delayed delivery requires RabbitMQ 4.4 or later");
+
+		String queue = "scheduled-delivery";
+		long deliveryTime = System.currentTimeMillis() + 3000;
+		assertThat(this.template.convertAndSend(queue, "scheduled", (message) -> {
+			message.getMessageProperties().setDeliveryTime(deliveryTime);
+			return message;
+		})).succeedsWithin(Duration.ofSeconds(20));
+		assertThat(this.template.convertAndSend(queue, "immediate")).succeedsWithin(Duration.ofSeconds(20));
+
+		assertThat(this.template.receiveAndConvert(queue))
+				.succeedsWithin(Duration.ofSeconds(20))
+				.isEqualTo("immediate");
+		assertThat(this.template.receive(queue).thenApply((received) -> {
+			assertThat(System.currentTimeMillis()).isGreaterThanOrEqualTo(deliveryTime - 500);
+			return received;
+		})).succeedsWithin(Duration.ofSeconds(20)).satisfies((received) -> {
+			assertThat(received.getBody()).isEqualTo("scheduled".getBytes(StandardCharsets.UTF_8));
+			assertThat(received.getMessageProperties().getDeliveryTimeEpochMillis()).isEqualTo(deliveryTime);
+		});
+	}
+
+	@Test
 	void expiredMessageIsNotDelivered() {
 		Message expiring =
 				MessageBuilder.withBody("expiring".getBytes(StandardCharsets.UTF_8))
@@ -390,6 +420,11 @@ public class RabbitAmqpTemplateTests extends RabbitAmqpTestBase {
 		@Bean
 		Queue q1() {
 			return QueueBuilder.durable("q1").deadLetterExchange("dlx1").build();
+		}
+
+		@Bean
+		Queue scheduledDeliveryQueue() {
+			return QueueBuilder.durable("scheduled-delivery").quorum().build();
 		}
 
 		@Bean

@@ -7,6 +7,7 @@ package org.springframework.amqp.rabbitmq.client;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
@@ -70,6 +71,10 @@ public final class RabbitAmqpUtils {
 		}
 
 		amqpMessage.forEachProperty(messageProperties::setHeader);
+		Long deliveryTime = deliveryTimeEpochMillis(amqpMessage.annotation(MessageProperties.DELIVERY_TIME));
+		if (deliveryTime != null) {
+			messageProperties.setDeliveryTime(deliveryTime);
+		}
 
 		if (context != null) {
 			messageProperties.setAmqpAcknowledgment((status) -> {
@@ -105,7 +110,17 @@ public final class RabbitAmqpUtils {
 				.durable(MessageDeliveryMode.PERSISTENT.equals(messageProperties.getDeliveryMode()));
 
 		Map<String, @Nullable Object> headers = messageProperties.getHeaders();
-		headers.forEach((key, val) -> mapProp(key, val, amqpMessage));
+		headers.forEach((key, val) -> {
+			if (MessageProperties.DELIVERY_TIME.equals(key)) {
+				Long deliveryTime = deliveryTimeEpochMillis(val);
+				if (deliveryTime != null) {
+					amqpMessage.annotation(key, deliveryTime);
+				}
+			}
+			else {
+				mapProp(key, val, amqpMessage);
+			}
+		});
 
 		JavaUtils.INSTANCE
 				.acceptOrElseIfNotNull(messageProperties.getCorrelationId(),
@@ -120,6 +135,19 @@ public final class RabbitAmqpUtils {
 		if (StringUtils.hasText(expiration)) {
 			amqpMessage.ttl(Duration.ofMillis(Long.parseLong(expiration)));
 		}
+	}
+
+	private static @Nullable Long deliveryTimeEpochMillis(@Nullable Object value) {
+		if (value instanceof Number number) {
+			return number.longValue();
+		}
+		if (value instanceof Date date) {
+			return date.getTime();
+		}
+		if (value instanceof Instant instant) {
+			return instant.toEpochMilli();
+		}
+		return null;
 	}
 
 	private static void mapProp(String key, @Nullable Object val, com.rabbitmq.client.amqp.Message amqpMessage) {
