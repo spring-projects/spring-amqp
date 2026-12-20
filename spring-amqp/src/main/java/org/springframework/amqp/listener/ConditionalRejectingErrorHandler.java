@@ -5,8 +5,11 @@
 
 package org.springframework.amqp.listener;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -45,6 +48,7 @@ import org.springframework.util.ErrorHandler;
  * @author Gary Russell
  * @author Ngoc Nhan
  * @author Artem Bilan
+ * @author Yingzi Zhang
  *
  * @since 4.1
  *
@@ -191,8 +195,9 @@ public class ConditionalRejectingErrorHandler implements ErrorHandler {
 	 * {@link AmqpRejectAndDontRequeueException}.
 	 */
 	protected boolean causeChainContainsARADRE(Throwable throwable) {
+		Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
 		Throwable cause = throwable.getCause();
-		while (cause != null) {
+		while (cause != null && visited.add(cause)) {
 			if (cause instanceof AmqpRejectAndDontRequeueException) {
 				return true;
 			}
@@ -210,9 +215,10 @@ public class ConditionalRejectingErrorHandler implements ErrorHandler {
 
 		@Override
 		public boolean isFatal(Throwable t) {
+			Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
 			Throwable cause = t.getCause();
 			while ((cause instanceof MessagingException || cause instanceof IllegalStateException)
-					&& !isCauseFatal(cause)) {
+					&& !isCauseFatal(cause) && visited.add(cause)) {
 
 				cause = cause.getCause();
 			}

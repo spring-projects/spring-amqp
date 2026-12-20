@@ -5,6 +5,10 @@
 
 package org.springframework.amqp.listener;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 import org.apache.commons.logging.Log;
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +21,7 @@ import org.springframework.amqp.ImmediateRequeueAmqpException;
  *
  * @author Gary Russell
  * @author Artem Bilan
+ * @author Yingzi Zhang
  *
  * @since 4.1
  *
@@ -39,8 +44,9 @@ public final class ContainerUtils {
 	public static boolean shouldRequeue(boolean defaultRequeueRejected, Throwable throwable, Log logger) {
 		boolean shouldRequeue = defaultRequeueRejected ||
 				throwable instanceof MessageRejectedWhileStoppingException;
+		Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
 		Throwable t = throwable;
-		while (t != null) {
+		while (t != null && visited.add(t)) {
 			if (t instanceof AmqpRejectAndDontRequeueException) {
 				shouldRequeue = false;
 				break;
@@ -49,11 +55,7 @@ public final class ContainerUtils {
 				shouldRequeue = true;
 				break;
 			}
-			Throwable cause = t.getCause();
-			if (cause == t) {
-				break;
-			}
-			t = cause;
+			t = t.getCause();
 		}
 		if (logger.isDebugEnabled()) {
 			logger.debug("Rejecting messages (requeue=" + shouldRequeue + ")");
@@ -93,14 +95,15 @@ public final class ContainerUtils {
 
 	@SuppressWarnings("unchecked")
 	private static <T extends Throwable> @Nullable T findInCause(Throwable throwable, Class<T> exceptionToFind) {
-		if (exceptionToFind.isAssignableFrom(throwable.getClass())) {
-			return (T) throwable;
+		Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+		Throwable cause = throwable;
+		while (cause != null && visited.add(cause)) {
+			if (exceptionToFind.isAssignableFrom(cause.getClass())) {
+				return (T) cause;
+			}
+			cause = cause.getCause();
 		}
-		Throwable cause = throwable.getCause();
-		if (cause == null || cause == throwable) {
-			return null;
-		}
-		return findInCause(cause, exceptionToFind);
+		return null;
 	}
 
 }

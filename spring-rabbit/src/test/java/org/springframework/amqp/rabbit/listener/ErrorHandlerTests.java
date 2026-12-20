@@ -5,7 +5,10 @@
 
 package org.springframework.amqp.rabbit.listener;
 
+import java.time.Duration;
+
 import org.apache.commons.logging.Log;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -32,6 +35,7 @@ import static org.mockito.Mockito.spy;
  * @author Gary Russell
  * @author Artem Bilan
  * @author Ngoc Nhan
+ * @author Yingzi Zhang
  *
  * @since 1.6
  *
@@ -81,6 +85,14 @@ public class ErrorHandlerTests {
 		Throwable cause = new MessageHandlingException(null, "test",
 				new MessageHandlingException(null, "test", new ClassCastException()));
 		assertThatExceptionOfType(AmqpRejectAndDontRequeueException.class).isThrownBy(() -> doTest(cause));
+	}
+
+	@Test
+	void circularCauseChainIsNotFatal() {
+		IllegalStateException outer = new IllegalStateException("outer");
+		IllegalStateException inner = new IllegalStateException("inner", outer);
+		outer.initCause(inner);
+		Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10), () -> doTest(outer));
 	}
 
 	private void doTest(Throwable cause) {
