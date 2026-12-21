@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -60,6 +61,7 @@ import org.springframework.util.ObjectUtils;
  *
  * @author Artem Bilan
  * @author Seonwoo Jung
+ * @author Yingzi Zhang
  *
  * @since 4.0
  *
@@ -263,6 +265,8 @@ public class RabbitAmqpListenerContainer
 
 	/**
 	 * Set a duration for how long to wait for all the consumers to shut down successfully on listener container stop.
+	 * Consumers that still have unsettled messages when this period is over are closed,
+	 * so that the broker can re-deliver those messages.
 	 * Default 30 seconds.
 	 * @param gracefulShutdownPeriod the timeout to wait on stop.
 	 */
@@ -544,6 +548,7 @@ public class RabbitAmqpListenerContainer
 	public void stop(Runnable callback) {
 		this.lock.lock();
 		try {
+			AtomicBoolean gracePeriodOver = new AtomicBoolean();
 			CompletableFuture<Void>[] completableFutures =
 					this.queueToConsumers.values().stream()
 							.flatMap(List::stream)
@@ -551,7 +556,7 @@ public class RabbitAmqpListenerContainer
 									CompletableFuture.supplyAsync(() -> {
 										consumer.pause();
 										try (consumer) {
-											while (consumer.unsettledMessageCount() > 0) {
+											while (consumer.unsettledMessageCount() > 0 && !gracePeriodOver.get()) {
 												Thread.sleep(100);
 											}
 										}
@@ -567,7 +572,10 @@ public class RabbitAmqpListenerContainer
 
 			CompletableFuture.allOf(completableFutures)
 					.orTimeout(this.gracefulShutdownPeriod.toMillis(), TimeUnit.MILLISECONDS)
-					.whenComplete((unused, throwable) -> callback.run());
+					.whenComplete((unused, throwable) -> {
+						gracePeriodOver.set(true);
+						callback.run();
+					});
 		}
 		finally {
 			this.lock.unlock();

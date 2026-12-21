@@ -6,6 +6,8 @@
 package org.springframework.amqp.rabbitmq.client.listener;
 
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import com.rabbitmq.client.amqp.Connection;
 import com.rabbitmq.client.amqp.Consumer;
@@ -29,11 +31,13 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
  * @author Artem Bilan
+ * @author Yingzi Zhang
  *
  * @since 4.0.7
  */
@@ -47,12 +51,14 @@ class RabbitAmqpListenerContainerErrorTests {
 
 	private final ConsumerBuilder consumerBuilder = mock(RETURNS_SELF);
 
+	private final Consumer consumer = mock();
+
 	@BeforeEach
 	void setUp() {
 		Connection connection = mock();
 		given(this.connectionFactory.getConnection()).willReturn(connection);
 		given(connection.consumerBuilder()).willReturn(this.consumerBuilder);
-		given(this.consumerBuilder.build()).willReturn(mock());
+		given(this.consumerBuilder.build()).willReturn(this.consumer);
 		this.container.setQueueNames("conversion-errors");
 		this.container.setupMessageListener(this.listener);
 		this.container.afterPropertiesSet();
@@ -121,6 +127,18 @@ class RabbitAmqpListenerContainerErrorTests {
 		verify(context).requeue();
 		verify(context, never()).discard();
 		verify(context, never()).accept();
+	}
+
+	@Test
+	void consumerWithUnsettledMessagesIsClosedWhenGracefulShutdownPeriodIsOver() throws InterruptedException {
+		given(this.consumer.unsettledMessageCount()).willReturn(1L);
+		this.container.setGracefulShutdownPeriod(Duration.ofMillis(100));
+		CountDownLatch stopped = new CountDownLatch(1);
+
+		this.container.stop(stopped::countDown);
+
+		assertThat(stopped.await(10, TimeUnit.SECONDS)).isTrue();
+		verify(this.consumer, timeout(10_000)).close();
 	}
 
 	private Consumer.MessageHandler messageHandler() {
