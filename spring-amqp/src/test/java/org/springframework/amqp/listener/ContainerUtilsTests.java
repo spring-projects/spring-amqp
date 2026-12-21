@@ -5,7 +5,10 @@
 
 package org.springframework.amqp.listener;
 
+import java.time.Duration;
+
 import org.apache.commons.logging.Log;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -17,6 +20,7 @@ import static org.mockito.Mockito.mock;
 /**
  * @author Gary Russell
  * @author Artem Bilan
+ * @author Yingzi Zhang
  *
  * @since 4.1
  *
@@ -37,6 +41,20 @@ public class ContainerUtilsTests {
 				new ListenerExecutionFailedException("", new AmqpRejectAndDontRequeueException("no requeue")),
 				mock(Log.class)))
 				.isFalse();
+	}
+
+	@Test
+	void circularCauseChainFallsBackToDefaults() {
+		RuntimeException outer = new RuntimeException("outer");
+		RuntimeException inner = new RuntimeException("inner", outer);
+		outer.initCause(inner);
+		ListenerExecutionFailedException exception = new ListenerExecutionFailedException("test", outer);
+		Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+			assertThat(ContainerUtils.shouldRequeue(true, exception, mock(Log.class))).isTrue();
+			assertThat(ContainerUtils.isRejectManual(exception)).isFalse();
+			assertThat(ContainerUtils.isImmediateAcknowledge(exception)).isFalse();
+			assertThat(ContainerUtils.isAmqpReject(exception)).isFalse();
+		});
 	}
 
 }

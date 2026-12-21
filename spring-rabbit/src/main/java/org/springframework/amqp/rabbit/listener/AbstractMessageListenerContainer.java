@@ -8,8 +8,10 @@ package org.springframework.amqp.rabbit.listener;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +101,7 @@ import org.springframework.util.backoff.FixedBackOff;
  * @author Mat Jaggard
  * @author Arnab Nandy
  * @author Ngoc Nhan
+ * @author Yingzi Zhang
  */
 public abstract class AbstractMessageListenerContainer extends ObservableListenerContainer
 		implements ApplicationEventPublisherAware {
@@ -2018,8 +2021,9 @@ public abstract class AbstractMessageListenerContainer extends ObservableListene
 		if (ex instanceof Error) {
 			return false;
 		}
+		Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
 		Throwable cause = ex.getCause();
-		while (cause != null) {
+		while (cause != null && visited.add(cause)) {
 			if (cause instanceof ImmediateAcknowledgeAmqpException) {
 				return true;
 			}

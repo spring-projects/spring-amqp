@@ -35,6 +35,7 @@ import com.rabbitmq.client.PossibleAuthenticationFailureException;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.logging.Log;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
 
@@ -46,6 +47,7 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageListener;
 import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.listener.ListenerExecutionFailedException;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory.CacheMode;
 import org.springframework.amqp.rabbit.connection.ChannelProxy;
@@ -99,6 +101,7 @@ import static org.mockito.Mockito.verify;
  * @author Jeonggi Kim
  * @author Jeongjun Min
  * @author DoYeon Kim
+ * @author Yingzi Zhang
  */
 public class SimpleMessageListenerContainerTests {
 
@@ -852,6 +855,18 @@ public class SimpleMessageListenerContainerTests {
 				msg.toString().contains("Immediate scale-down: consumer marked for stop")));
 		verify(logger, never()).debug(argThat(msg ->
 				msg.toString().contains("Idle consumer terminating")));
+	}
+
+	@Test
+	void circularCauseChainHasNoImmediateAcknowledge() {
+		RuntimeException outer = new RuntimeException("outer");
+		RuntimeException inner = new RuntimeException("inner", outer);
+		outer.initCause(inner);
+		SimpleMessageListenerContainer container = new SimpleMessageListenerContainer();
+		assertThat(Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10),
+				() -> container.causeChainHasImmediateAcknowledgeAmqpException(
+						new ListenerExecutionFailedException("test", outer))))
+				.isFalse();
 	}
 
 	private Answer<Object> messageToConsumer(final Channel mockChannel, final SimpleMessageListenerContainer container,
