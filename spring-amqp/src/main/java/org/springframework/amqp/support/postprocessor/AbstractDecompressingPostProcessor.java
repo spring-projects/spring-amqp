@@ -110,10 +110,7 @@ public abstract class AbstractDecompressingPostProcessor implements MessagePostP
 				String contentEncoding = messageProperties.getContentEncoding();
 				Assert.hasText(contentEncoding, "The 'encoding' message property is required");
 				String encoding = contentEncoding;
-				int delimAt = encoding.indexOf(':');
-				if (delimAt < 0) {
-					delimAt = encoding.indexOf(',');
-				}
+				int delimAt = findEncodingDelimiter(encoding);
 				if (delimAt > 0) {
 					encoding = encoding.substring(0, delimAt);
 				}
@@ -134,6 +131,16 @@ public abstract class AbstractDecompressingPostProcessor implements MessagePostP
 		}
 
 		return message;
+	}
+
+	static int findEncodingDelimiter(String encoding) {
+		for (int i = 0; i < encoding.length(); i++) {
+			char ch = encoding.charAt(i);
+			if (ch == ',' || ch == ':') {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	/**

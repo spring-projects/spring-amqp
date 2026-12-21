@@ -49,6 +49,26 @@ class DecompressingPostProcessorTests {
 	}
 
 	@Test
+	void decompressWithMixedEncodingDelimiters() {
+		this.message.getMessageProperties().setContentEncoding("gzip:UTF-8");
+		Message compressed = new GZipPostProcessor().postProcessMessage(this.message);
+		DelegatingDecompressingPostProcessor processor = new DelegatingDecompressingPostProcessor();
+
+		Message inner = processor.postProcessMessage(compressed);
+		assertThat(inner.getMessageProperties().getContentEncoding()).isEqualTo("gzip:UTF-8");
+		Message result = processor.postProcessMessage(inner);
+		assertThat(result.getMessageProperties().getContentEncoding()).isEqualTo("UTF-8");
+		assertThat(result.getBody()).isEqualTo(new byte[DEFAULT_SIZE]);
+	}
+
+	@Test
+	void decompressWithLegacyDelimiterBeforeComma() {
+		this.message.getMessageProperties().setContentEncoding("gzip:gzip, UTF-8");
+		Message result = this.postProcessor.postProcessMessage(this.message);
+		assertThat(result.getMessageProperties().getContentEncoding()).isEqualTo("gzip, UTF-8");
+	}
+
+	@Test
 	void withinDefaultDecompressedSizeLimit() {
 		Message decompressed = this.postProcessor.postProcessMessage(this.message);
 		assertThat(decompressed.getBody()).hasSize(DEFAULT_SIZE);
