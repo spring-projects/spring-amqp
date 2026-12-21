@@ -48,9 +48,15 @@ public class AmqpClientTests extends AbstractTestContainerTests {
 
 	static final String TEST_SEND_QUEUE2 = "test_send_queue2";
 
+	static final String CANCELLED_RECEIVE_QUEUE = "cancelled_receive_queue";
+
+	static final String SEND_AFTER_CANCEL_QUEUE = "send_after_cancel_queue";
+
 	static final String[] QUEUE_NAMES = {
 			TEST_SEND_QUEUE,
-			TEST_SEND_QUEUE2
+			TEST_SEND_QUEUE2,
+			CANCELLED_RECEIVE_QUEUE,
+			SEND_AFTER_CANCEL_QUEUE
 	};
 
 	@BeforeAll
@@ -59,6 +65,9 @@ public class AmqpClientTests extends AbstractTestContainerTests {
 			RABBITMQ.execInContainer("rabbitmqadmin", "queues", "declare", "--name", queue);
 		}
 	}
+
+	@Autowired
+	AmqpConnectionFactory amqpConnectionFactory;
 
 	@Autowired
 	AmqpClient amqpClient;
@@ -173,6 +182,23 @@ public class AmqpClientTests extends AbstractTestContainerTests {
 				.withMessage(
 						"org.springframework.amqp.client.AmqpClientNackReceivedException: " +
 								"The message was not accepted, but " + DeliveryState.Type.RELEASED);
+	}
+
+	@Test
+	void sendCompletesAfterReceiveIsCancelled() {
+		DefaultAmqpClient client = new DefaultAmqpClient(this.amqpConnectionFactory);
+		client.setCompletionTimeout(Duration.ofSeconds(1));
+
+		try {
+			assertThat(client.from("/queues/" + CANCELLED_RECEIVE_QUEUE).receiveProtonMessage().cancel(false)).isTrue();
+
+			assertThat(client.to("/queues/" + SEND_AFTER_CANCEL_QUEUE).body("next").send())
+					.succeedsWithin(Duration.ofSeconds(10))
+					.isEqualTo(Boolean.TRUE);
+		}
+		finally {
+			client.destroy();
+		}
 	}
 
 	private String receivedExpiration(Message<byte[]> message) throws Exception {

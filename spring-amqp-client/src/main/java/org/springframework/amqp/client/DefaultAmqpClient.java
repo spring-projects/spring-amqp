@@ -43,6 +43,7 @@ import org.springframework.util.Assert;
  *
  * @author Artem Bilan
  * @author Tanishq Choudhary
+ * @author WooSeung Kim
  *
  * @since 4.1
  */
@@ -217,7 +218,8 @@ class DefaultAmqpClient implements AmqpClient, DisposableBean {
 			return CompletableFuture.supplyAsync(supplier, this.taskExecutor)
 					.<M>thenApply(DefaultAmqpClient::deliveryToMessage)
 					.orTimeout(this.completionTimeout.toMillis(), TimeUnit.MILLISECONDS)
-					.whenComplete((message, exception) -> receiver.close());
+					.whenComplete((message, exception) -> receiver.close())
+					.copy();
 		}
 		catch (ClientException ex) {
 			throw ProtonUtils.toAmqpException(ex);
