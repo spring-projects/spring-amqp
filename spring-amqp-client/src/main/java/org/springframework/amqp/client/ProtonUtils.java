@@ -63,6 +63,7 @@ public final class ProtonUtils {
 
 	/**
 	 * Convert a Spring AMQP message to a ProtonJ message.
+	 * The {@link MessageProperties#DELIVERY_TIME} header is set as a message annotation.
 	 * @param message the Spring AMQP message to convert from.
 	 * @return the ProtonJ message based on the provided Spring AMQP message.
 	 */
@@ -101,7 +102,12 @@ public final class ProtonUtils {
 
 			Map<String, @Nullable Object> headers = messageProperties.getHeaders();
 			for (Map.Entry<String, @Nullable Object> entry : headers.entrySet()) {
-				protonMessage.property(entry.getKey(), convertHeaderValueIfNecessary(entry.getValue()));
+				if (MessageProperties.DELIVERY_TIME.equals(entry.getKey())) {
+					protonMessage.annotation(entry.getKey(), entry.getValue());
+				}
+				else {
+					protonMessage.property(entry.getKey(), convertHeaderValueIfNecessary(entry.getValue()));
+				}
 			}
 
 			return protonMessage;
