@@ -96,13 +96,13 @@ The root project (`spring-amqp-dist`) aggregates all `spring-*` directories auto
 | `spring-rabbit` | Main RabbitMQ implementation: `RabbitTemplate`, `RabbitAdmin`, `@RabbitListener`, listener containers |
 | `spring-rabbit-stream` | RabbitMQ Streams protocol support |
 | `spring-rabbitmq-client` | RabbitMQ AMQP 1.0 client (modern RabbitMQ client) |
-| `spring-rabbit-junit` | JUnit 5 test utilities: `@RabbitAvailable`, `BrokerRunningCondition` |
+| `spring-rabbit-junit` | JUnit 5 test utilities: `@RabbitAvailable`, `RabbitAvailableCondition` |
 | `spring-rabbit-test` | Combines spring-rabbit with spring-rabbit-junit for test harness |
 
 ## Architecture
 
-**Layer design**: `spring-amqp` defines broker-agnostic abstractions (`org.springframework.amqp.core`). `spring-rabbit` implements a client for RabbitMQ 0.9 AMPQ protocol (`com.rabbitmq:amqp-client`). 
-The `spring-rabbit-stream` is for Stream Support on RabbitMQP.
+**Layer design**: `spring-amqp` defines broker-agnostic abstractions (`org.springframework.amqp.core`). `spring-rabbit` uses the RabbitMQ Java client (`com.rabbitmq:amqp-client`) for AMQP 0-9-1.
+`spring-rabbit-stream` provides stream support for RabbitMQ.
 And `spring-rabbitmq-client` provides a Spring client API for RabbitMQ AMQP 1.0 protocol.
 The `spring-amqp-client` module provides a client API (based on Apache Qpid ProtonJ2) for the AMQP 1.0 protocol with any supporting broker. 
 
