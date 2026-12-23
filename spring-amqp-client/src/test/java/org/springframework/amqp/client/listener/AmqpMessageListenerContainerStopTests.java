@@ -32,7 +32,7 @@ import static org.mockito.Mockito.verify;
 /**
  * @author Yingzi Zhang
  *
- * @since 4.2.2
+ * @since 4.1.5
  */
 class AmqpMessageListenerContainerStopTests {
 
