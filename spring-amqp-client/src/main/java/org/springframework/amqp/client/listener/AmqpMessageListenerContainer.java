@@ -74,6 +74,7 @@ import org.springframework.util.backoff.FixedBackOff;
  *
  * @author Artem Bilan
  * @author WooSeung Kim
+ * @author Yingzi Zhang
  *
  * @since 4.1
  */
@@ -210,6 +211,9 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 
 	/**
 	 * Set a duration for how long to wait for all the consumers to shut down successfully on listener container stop.
+	 * Consumers that still have queued deliveries when this period is over
+	 * don't take any more of them: they are closed after the delivery in progress,
+	 * so that the broker can re-deliver the rest.
 	 * Default 30 seconds.
 	 * @param gracefulShutdownPeriod the timeout to wait on stop.
 	 */
@@ -400,6 +404,7 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 	public void stop(Runnable callback) {
 		this.lock.lock();
 		try {
+			AtomicBoolean gracePeriodOver = new AtomicBoolean();
 			CompletableFuture<Void>[] completableFutures =
 					this.queueToConsumers.values().stream()
 							.flatMap(List::stream)
@@ -407,7 +412,7 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 									CompletableFuture.supplyAsync(() -> {
 										consumer.pause();
 										try (consumer) {
-											while (consumer.queuedDeliveries() > 0) {
+											while (consumer.queuedDeliveries() > 0 && !gracePeriodOver.get()) {
 												Thread.sleep(100);
 											}
 										}
@@ -423,7 +428,10 @@ public class AmqpMessageListenerContainer implements MessageListenerContainer, B
 
 			CompletableFuture.allOf(completableFutures)
 					.orTimeout(this.gracefulShutdownPeriod.toMillis(), TimeUnit.MILLISECONDS)
-					.whenComplete((unused, throwable) -> callback.run());
+					.whenComplete((unused, throwable) -> {
+						gracePeriodOver.set(true);
+						callback.run();
+					});
 		}
 		finally {
 			this.lock.unlock();
