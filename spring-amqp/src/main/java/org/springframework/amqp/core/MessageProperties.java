@@ -412,6 +412,11 @@ public class MessageProperties implements Serializable {
 		return this.deliveryTagSet;
 	}
 
+	void copySetFlags(MessageProperties source) {
+		this.contentLengthSet = source.contentLengthSet;
+		this.deliveryTagSet = source.deliveryTagSet;
+	}
+
 	/**
 	 * Set the message count.
 	 * @param messageCount the count

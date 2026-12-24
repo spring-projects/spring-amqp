@@ -127,6 +127,8 @@ public class MessageBuilderTests {
 
 		Message message2 = MessageBuilder.withBody("bar".getBytes())
 				.copyProperties(message1.getMessageProperties())
+				.setContentLengthIfAbsent(123)
+				.setDeliveryTagIfAbsent(7L)
 				.build();
 		assertThat(message2.getMessageProperties()).isNotSameAs(message1.getMessageProperties());
 		assertThat(message2.getMessageProperties()).isEqualTo(message1.getMessageProperties());
@@ -142,6 +144,57 @@ public class MessageBuilderTests {
 				.removeHeaders()
 				.build();
 		assertThat(message4.getMessageProperties().getHeaders()).hasSize(0);
+	}
+
+	@Test
+	public void clonedPropertiesAcceptDefaultsForUnsetContentLengthAndDeliveryTag() {
+		MessageProperties copy = MessagePropertiesBuilder.fromClonedProperties(new MessageProperties())
+				.setContentLengthIfAbsent(123)
+				.setDeliveryTagIfAbsent(7L)
+				.build();
+
+		assertThat(copy.getContentLength()).isEqualTo(123);
+		assertThat(copy.getDeliveryTag()).isEqualTo(7);
+	}
+
+	@Test
+	public void fromMessagePreservesExplicitZeroContentLength() {
+		Message message = MessageBuilder.withBody(new byte[0]).setContentLength(0).build();
+		Message copy = MessageBuilder.fromMessage(message)
+				.setContentLengthIfAbsent(123)
+				.setDeliveryTagIfAbsent(7L)
+				.build();
+
+		assertThat(copy.getMessageProperties().getContentLength()).isZero();
+		assertThat(copy.getMessageProperties().getDeliveryTag()).isEqualTo(7);
+	}
+
+	@Test
+	public void copyPropertiesReplacesExistingValuesWithUnsetLengthAndExplicitZeroTag() {
+		MessageProperties source = new MessageProperties();
+		source.setDeliveryTag(0);
+		MessageProperties copy = MessagePropertiesBuilder.newInstance()
+				.setContentLength(10)
+				.setDeliveryTag(20L)
+				.copyProperties(source)
+				.setContentLengthIfAbsent(123)
+				.setDeliveryTagIfAbsent(7L)
+				.build();
+
+		assertThat(copy.getContentLength()).isEqualTo(123);
+		assertThat(copy.getDeliveryTag()).isZero();
+	}
+
+	@Test
+	public void copyingPropertiesOntoThemselvesKeepsUnsetValuesAbsent() {
+		MessageProperties properties = new MessageProperties();
+		MessagePropertiesBuilder.fromProperties(properties)
+				.copyProperties(properties)
+				.setContentLengthIfAbsent(123)
+				.setDeliveryTagIfAbsent(7L);
+
+		assertThat(properties.getContentLength()).isEqualTo(123);
+		assertThat(properties.getDeliveryTag()).isEqualTo(7);
 	}
 
 	@Test

@@ -299,7 +299,12 @@ public abstract class MessageBuilderSupport<T> {
 	}
 
 	public MessageBuilderSupport<T> copyProperties(MessageProperties properties) {
+		if (properties == this.properties) {
+			return this;
+		}
 		BeanUtils.copyProperties(properties, this.properties);
+		// The primitive setters mark even an unset content length or delivery tag as set.
+		this.properties.copySetFlags(properties);
 		// Special handling of replyTo needed because the format depends on how it was set
 		this.properties.setReplyTo(properties.getReplyTo());
 		this.properties.getHeaders().putAll(properties.getHeaders());
