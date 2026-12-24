@@ -43,6 +43,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Gary Russell
@@ -56,6 +58,15 @@ public class PublisherCallbackChannelTests {
 	void correlationData() {
 		CorrelationData cd = new CorrelationData();
 		assertThat(cd.getReturned()).isNull();
+	}
+
+	@Test
+	void exchangeBindNoWaitDelegatesToNoWait() throws IOException {
+		Channel delegate = mock(Channel.class);
+		PublisherCallbackChannelImpl channel = new PublisherCallbackChannelImpl(delegate, mock(ExecutorService.class));
+		channel.exchangeBindNoWait("destination", "source", "routingKey", Collections.emptyMap());
+		verify(delegate).exchangeBindNoWait("destination", "source", "routingKey", Collections.emptyMap());
+		verify(delegate, never()).exchangeBind("destination", "source", "routingKey", Collections.emptyMap());
 	}
 
 	@Test

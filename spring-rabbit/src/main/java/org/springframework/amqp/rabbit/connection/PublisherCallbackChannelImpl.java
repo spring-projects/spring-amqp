@@ -730,7 +730,7 @@ public class PublisherCallbackChannelImpl
 	@Override
 	public void exchangeBindNoWait(String destination, String source,
 			String routingKey, Map<String, Object> arguments) throws IOException {
-		this.delegate.exchangeBind(destination, source, routingKey, arguments);
+		this.delegate.exchangeBindNoWait(destination, source, routingKey, arguments);
 	}
 
 	@Override
