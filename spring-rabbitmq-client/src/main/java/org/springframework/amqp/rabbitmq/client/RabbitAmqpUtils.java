@@ -98,6 +98,8 @@ public final class RabbitAmqpUtils {
 	 * The {@link com.rabbitmq.client.amqp.Message#correlationId(long)} is set to
 	 * {@link MessageProperties#getCorrelationId()} if present, or to {@link MessageProperties#getMessageId()}.
 	 * The {@link MessageProperties#DELIVERY_TIME} header is set as a message annotation.
+	 * A header value of a type that has no application property setter is set as its
+	 * {@code toString()}, and a {@link Class} as its name.
 	 * @param message the {@link Message} convert from.
 	 * @param amqpMessage the {@link com.rabbitmq.client.amqp.Message} convert into.
 	 */
@@ -172,6 +174,12 @@ public final class RabbitAmqpUtils {
 		}
 		else if (val instanceof Date date) {
 			amqpMessage.propertyTimestamp(key, date.getTime());
+		}
+		else if (val instanceof Class<?> clazz) {
+			amqpMessage.property(key, clazz.getName());
+		}
+		else {
+			amqpMessage.property(key, val.toString());
 		}
 	}
 

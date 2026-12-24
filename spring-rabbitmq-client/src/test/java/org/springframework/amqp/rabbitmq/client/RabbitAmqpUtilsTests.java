@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.verify;
 
 /**
  * @author Seunghyeon An
+ * @author Yingzi Zhang
  *
  * @since 4.2.2
  */
@@ -59,6 +61,22 @@ public class RabbitAmqpUtilsTests {
 		RabbitAmqpUtils.toAmqpMessage(new Message("payload".getBytes(), messageProperties), amqpMessage);
 
 		verify(amqpMessage, never()).annotation(eq(MessageProperties.DELIVERY_TIME), any());
+	}
+
+	@Test
+	void unsupportedHeaderValuesAreMappedToStrings() {
+		Instant instant = Instant.ofEpochMilli(1_800_000_000_123L);
+		MessageProperties messageProperties = new MessageProperties();
+		messageProperties.setHeader("instantHeader", instant);
+		messageProperties.setHeader("enumHeader", MessageDeliveryMode.PERSISTENT);
+		messageProperties.setHeader("classHeader", String.class);
+		com.rabbitmq.client.amqp.Message amqpMessage = mock(com.rabbitmq.client.amqp.Message.class, RETURNS_SELF);
+
+		RabbitAmqpUtils.toAmqpMessage(new Message("payload".getBytes(), messageProperties), amqpMessage);
+
+		verify(amqpMessage).property("instantHeader", instant.toString());
+		verify(amqpMessage).property("enumHeader", "PERSISTENT");
+		verify(amqpMessage).property("classHeader", "java.lang.String");
 	}
 
 	@ParameterizedTest
