@@ -5,6 +5,7 @@
 
 package org.springframework.amqp.rabbit;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import org.springframework.amqp.core.AmqpMessageReturnedException;
 import org.springframework.amqp.core.AmqpReplyTimeoutException;
 import org.springframework.amqp.core.AnonymousQueue;
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
@@ -149,6 +151,38 @@ public class AsyncRabbitTemplateTests {
 					return new Message((body + "bar").getBytes(), message.getMessageProperties());
 				});
 		checkConverterResult(future, "FOOBAR");
+	}
+
+	@Test
+	void directReplyToSendsReplacementMessage() {
+		MessagePostProcessor processor =
+				message -> new Message("updated".getBytes(StandardCharsets.UTF_8), message.getMessageProperties());
+
+		String queue = this.requests.getName();
+		checkConverterResult(this.asyncTemplate.convertSendAndReceive("", queue, "order", processor), "UPDATED");
+		checkConverterResult(this.asyncDirectTemplate.convertSendAndReceive("", queue, "order", processor), "UPDATED");
+	}
+
+	@Test
+	void directReplyToCorrelatesReplacementWithNewProperties() {
+		this.asyncDirectTemplate.setReceiveTimeout(3000);
+		CompletableFuture<String> future = this.asyncDirectTemplate.convertSendAndReceive("order",
+				message -> new SimpleMessageConverter().toMessage("updated", new MessageProperties()));
+
+		checkConverterResult(future, "UPDATED");
+	}
+
+	@Test
+	void timeoutReportsReplacementMessage() {
+		this.asyncTemplate.setReceiveTimeout(500);
+		Message replacement = new SimpleMessageConverter().toMessage("noReply", new MessageProperties());
+		CompletableFuture<String> future = this.asyncTemplate.convertSendAndReceive("order", message -> replacement);
+
+		assertThat(future).failsWithin(Duration.ofSeconds(10))
+				.withThrowableOfType(ExecutionException.class)
+				.havingCause()
+				.isInstanceOfSatisfying(AmqpReplyTimeoutException.class,
+						ex -> assertThat(ex.getRequestMessage().getBody()).isEqualTo(replacement.getBody()));
 	}
 
 	@Test
