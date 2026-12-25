@@ -46,6 +46,7 @@ import org.springframework.amqp.rabbit.support.micrometer.RabbitListenerObservat
 import org.springframework.amqp.rabbit.support.micrometer.RabbitMessageReceiverContext;
 import org.springframework.amqp.rabbit.test.MessageTestUtils;
 import org.springframework.amqp.support.AmqpHeaders;
+import org.springframework.amqp.support.AmqpMessageHeaderAccessor;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConversionException;
 import org.springframework.amqp.support.converter.MessageConverter;
@@ -57,6 +58,7 @@ import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.messaging.handler.annotation.support.DefaultMessageHandlerMethodFactory;
 import org.springframework.messaging.handler.invocation.InvocableHandlerMethod;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.util.ReflectionUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -192,6 +194,52 @@ public class MessagingMessageListenerAdapterTests {
 		MessagingMessageListenerAdapter listener = getSimpleInstance("withHeaders", Foo.class, Map.class);
 		assertThat(TestUtils.<Type>getPropertyValue(listener, "messagingMessageConverter.inferredArgumentType"))
 				.isEqualTo(Foo.class);
+	}
+
+	@Test
+	void payloadTypeInferredWithAmqpMessageHeaderAccessor() throws Exception {
+		MessagingMessageListenerAdapter listener =
+				getSimpleInstance("withAmqpHeaderAccessor", Order.class, AmqpMessageHeaderAccessor.class);
+		listener.setMessageConverter(new JacksonJsonMessageConverter());
+		listener.onMessage(createOrderMessage(), mock());
+		assertThat(this.sample.payload).isEqualTo(new Order("book"));
+	}
+
+	@Test
+	void payloadTypeInferredWithMessageHeaderAccessor() throws Exception {
+		MessagingMessageListenerAdapter listener =
+				getSimpleInstance("withHeaderAccessor", Order.class, MessageHeaderAccessor.class);
+		listener.setMessageConverter(new JacksonJsonMessageConverter());
+		listener.onMessage(createOrderMessage(), mock());
+		assertThat(this.sample.payload).isEqualTo(new Order("book"));
+	}
+
+	@Test
+	void payloadTypeInferredWithCustomMessageHeaderAccessor() throws Exception {
+		MessagingMessageListenerAdapter listener =
+				getSimpleInstance("withCustomHeaderAccessor", Order.class, OrderHeaderAccessor.class);
+		listener.setMessageConverter(new JacksonJsonMessageConverter());
+		listener.onMessage(createOrderMessage(), mock());
+		assertThat(this.sample.payload).isEqualTo(new Order("book"));
+	}
+
+	@Test
+	void headerAccessorAloneIsNotPayload() throws Exception {
+		MessagingMessageListenerAdapter listener =
+				getSimpleInstance("withHeaderAccessorOnly", AmqpMessageHeaderAccessor.class);
+		listener.setMessageConverter(new JacksonJsonMessageConverter());
+		listener.onMessage(createOrderMessage(), mock());
+		assertThat(this.sample.headerAccessor.getContentType()).hasToString("application/json");
+	}
+
+	@Test
+	void batchPayloadTypeInferredWithHeaderAccessor() {
+		BatchMessagingMessageListenerAdapter listener =
+				createBatchInstance(ReflectionUtils.findMethod(SampleBean.class, "withOrderBatchAndHeaderAccessor",
+						List.class, MessageHeaderAccessor.class));
+		listener.setMessageConverter(new JacksonJsonMessageConverter());
+		listener.onMessageBatch(List.of(createOrderMessage()), mock());
+		assertThat(this.sample.batchPayloads).containsExactly(new Order("book"));
 	}
 
 	@Test
@@ -656,6 +704,12 @@ public class MessagingMessageListenerAdapterTests {
 		return adapter;
 	}
 
+	private static org.springframework.amqp.core.Message createOrderMessage() {
+		org.springframework.amqp.core.Message message = MessageTestUtils.createTextMessage("{ \"item\" : \"book\" }");
+		message.getMessageProperties().setContentType("application/json");
+		return message;
+	}
+
 	private void initializeFactory(DefaultMessageHandlerMethodFactory factory) {
 		factory.setBeanFactory(new StaticListableBeanFactory());
 		factory.afterPropertiesSet();
@@ -666,6 +720,8 @@ public class MessagingMessageListenerAdapterTests {
 		private Object payload;
 
 		private List<Object> batchPayloads;
+
+		private AmqpMessageHeaderAccessor headerAccessor;
 
 		SampleBean() {
 		}
@@ -744,6 +800,47 @@ public class MessagingMessageListenerAdapterTests {
 
 		@SuppressWarnings("unused")
 		public void withHeaders(Foo foo, @Headers Map<String, Object> headers) {
+		}
+
+		@SuppressWarnings("unused")
+		public void withAmqpHeaderAccessor(Order order, AmqpMessageHeaderAccessor headerAccessor) {
+			this.payload = order;
+		}
+
+		@SuppressWarnings("unused")
+		public void withHeaderAccessor(Order order, MessageHeaderAccessor headerAccessor) {
+			this.payload = order;
+		}
+
+		@SuppressWarnings("unused")
+		public void withCustomHeaderAccessor(Order order, OrderHeaderAccessor headerAccessor) {
+			this.payload = order;
+		}
+
+		@SuppressWarnings("unused")
+		public void withHeaderAccessorOnly(AmqpMessageHeaderAccessor headerAccessor) {
+			this.headerAccessor = headerAccessor;
+		}
+
+		@SuppressWarnings("unused")
+		public void withOrderBatchAndHeaderAccessor(List<Order> orders, MessageHeaderAccessor headerAccessor) {
+			this.batchPayloads = new ArrayList<>(orders);
+		}
+
+	}
+
+	private record Order(String item) {
+
+	}
+
+	public static final class OrderHeaderAccessor extends MessageHeaderAccessor {
+
+		private OrderHeaderAccessor(Message<?> message) {
+			super(message);
+		}
+
+		public static OrderHeaderAccessor wrap(Message<?> message) {
+			return new OrderHeaderAccessor(message);
 		}
 
 	}
