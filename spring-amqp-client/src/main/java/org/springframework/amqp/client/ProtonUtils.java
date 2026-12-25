@@ -48,6 +48,7 @@ import org.springframework.util.StringUtils;
  * @author Artem Bilan
  * @author WooSeung Kim
  * @author Tanishq Choudhary
+ * @author Yingzi Zhang
  *
  * @since 4.1
  */
@@ -144,6 +145,8 @@ public final class ProtonUtils {
 	/**
 	 * Convert a ProtonJ message to the Spring AMQP message.
 	 * Only messages with binary body are supported.
+	 * A delivery time annotation takes precedence over the corresponding
+	 * application property.
 	 * @param message the ProtonJ message to convert from.
 	 * @return the Spring AMQP message based on the provided ProtonJ message.
 	 */
@@ -175,6 +178,13 @@ public final class ProtonUtils {
 			}
 
 			message.forEachProperty(messageBuilder::setHeader);
+			Object deliveryTime = message.annotation(MessageProperties.DELIVERY_TIME);
+			if (deliveryTime instanceof Long epochMillis) {
+				messageBuilder.setHeader(MessageProperties.DELIVERY_TIME, epochMillis);
+			}
+			else if (deliveryTime instanceof Date timestamp) {
+				messageBuilder.setHeader(MessageProperties.DELIVERY_TIME, timestamp.getTime());
+			}
 
 			return messageBuilder
 					.setContentEncoding(message.contentEncoding())
