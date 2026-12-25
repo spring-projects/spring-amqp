@@ -492,7 +492,7 @@ public class AsyncRabbitTemplate implements AsyncAmqpTemplate, ChannelAwareMessa
 		else {
 			MessageConverter converter = this.template.getMessageConverter();
 			Message message = converter.toMessage(object, new MessageProperties());
-			this.messagePostProcessor.postProcessMessage(message, correlationData,
+			message = this.messagePostProcessor.postProcessMessage(message, correlationData,
 					this.template.nullSafeExchange(exchange), this.template.nullSafeRoutingKey(routingKey));
 			@SuppressWarnings("NullAway") // Dataflow analysis limitation
 			ChannelHolder channelHolder = this.directReplyToContainer.getChannelHolder();
@@ -740,7 +740,7 @@ public class AsyncRabbitTemplate implements AsyncAmqpTemplate, ChannelAwareMessa
 				messageToSend = correlationData.userPostProcessor.postProcessMessage(message);
 			}
 			String correlationId = getOrSetCorrelationIdAndSetReplyTo(messageToSend, correlationData);
-			correlationData.future = new RabbitConverterFuture<>(correlationId, message,
+			correlationData.future = new RabbitConverterFuture<>(correlationId, messageToSend,
 					AsyncRabbitTemplate.this::canceler, AsyncRabbitTemplate.this::timeoutTask);
 			if (correlationData.enableConfirms) {
 				correlationData.setId(correlationId);
