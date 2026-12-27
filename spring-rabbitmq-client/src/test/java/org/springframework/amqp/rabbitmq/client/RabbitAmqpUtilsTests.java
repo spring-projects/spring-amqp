@@ -94,7 +94,7 @@ public class RabbitAmqpUtilsTests {
 			return amqpMessage;
 		});
 
-		Message message = RabbitAmqpUtils.fromAmqpMessage(amqpMessage, null);
+		Message message = RabbitAmqpUtils.fromAmqpMessage(amqpMessage, null, null);
 
 		assertThat(message.getMessageProperties().getDeliveryTimeEpochMillis()).isEqualTo(deliveryTime);
 	}
