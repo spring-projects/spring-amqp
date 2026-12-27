@@ -824,7 +824,7 @@ public class AmqpAppender extends AppenderBase<ILoggingEvent> {
 			Exchange x = switch (this.exchangeType) {
 				case "direct" -> new DirectExchange(this.exchangeName, this.durable, this.autoDelete);
 				case "fanout" -> new FanoutExchange(this.exchangeName, this.durable, this.autoDelete);
-				case "headers" -> new HeadersExchange(this.exchangeType, this.durable, this.autoDelete);
+				case "headers" -> new HeadersExchange(this.exchangeName, this.durable, this.autoDelete);
 				default -> new TopicExchange(this.exchangeName, this.durable, this.autoDelete);
 			};
 			this.connectionFactory.addConnectionListener(new DeclareExchangeConnectionListener(x, admin));

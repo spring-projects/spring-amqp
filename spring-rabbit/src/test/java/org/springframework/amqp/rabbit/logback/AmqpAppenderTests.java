@@ -7,15 +7,24 @@ package org.springframework.amqp.rabbit.logback;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
 
+import ch.qos.logback.classic.LoggerContext;
+import com.rabbitmq.client.Channel;
+import com.rabbitmq.client.Connection;
+import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.DefaultSaslConfig;
 import com.rabbitmq.client.JDKSaslConfig;
 import com.rabbitmq.client.SaslConfig;
 import com.rabbitmq.client.impl.CRDemoMechanism;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import org.springframework.amqp.UncategorizedAmqpException;
+import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.RabbitConnectionFactoryBean;
 import org.springframework.amqp.utils.test.TestUtils;
 import org.springframework.core.io.ClassPathResource;
@@ -26,8 +35,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -227,6 +240,37 @@ public class AmqpAppenderTests {
 				.cause()
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessage("Unrecognized SaslConfig: junk");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "direct", "fanout", "headers", "topic" })
+	public void testDeclaredExchangeName(String exchangeType) throws Exception {
+		ConnectionFactory rabbitConnectionFactory = mock();
+		Connection connection = mock();
+		Channel channel = mock();
+		given(rabbitConnectionFactory.newConnection((ExecutorService) isNull(), anyString())).willReturn(connection);
+		given(connection.isOpen()).willReturn(true);
+		given(connection.createChannel()).willReturn(channel);
+		given(channel.isOpen()).willReturn(true);
+
+		AmqpAppender appender = spy(new AmqpAppender());
+		willReturn(rabbitConnectionFactory).given(appender).createRabbitConnectionFactory();
+		appender.setContext(new LoggerContext());
+		appender.setExchangeName("test.logs");
+		appender.setExchangeType(exchangeType);
+		appender.setDeclareExchange(true);
+		appender.setDurable(false);
+		appender.setAutoDelete(true);
+		appender.start();
+
+		try {
+			TestUtils.<CachingConnectionFactory>getPropertyValue(appender, "connectionFactory").createConnection();
+
+			verify(channel).exchangeDeclare("test.logs", exchangeType, false, true, false, Map.of());
+		}
+		finally {
+			appender.stop();
+		}
 	}
 
 	private static void verifyDefaultHostProperties(RabbitConnectionFactoryBean bean) {
