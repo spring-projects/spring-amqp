@@ -6,9 +6,12 @@
 package org.springframework.amqp.client;
 
 import java.time.Instant;
+import java.util.Date;
 
 import org.apache.qpid.protonj2.client.Message;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.amqp.core.MessageProperties;
 
@@ -17,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * @author WooSeung Kim
  * @author Tanishq Choudhary
+ * @author Yingzi Zhang
  *
  * @since 4.1.4
  */
@@ -59,6 +63,18 @@ class ProtonUtilsTests {
 				new org.springframework.amqp.core.Message("payload".getBytes(), messageProperties));
 
 		assertThat(protonMessage.hasAnnotation(MessageProperties.DELIVERY_TIME)).isFalse();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void deliveryTimeAnnotationTakesPrecedenceOverApplicationProperty(boolean timestamp) throws Exception {
+		long deliveryTime = 1_800_000_000_000L;
+		Message<byte[]> message = Message.create(new byte[0])
+				.annotation(MessageProperties.DELIVERY_TIME, timestamp ? new Date(deliveryTime) : deliveryTime)
+				.property(MessageProperties.DELIVERY_TIME, 1_700_000_000_000L);
+
+		assertThat(ProtonUtils.fromProtonMessage(message).getMessageProperties().getDeliveryTimeEpochMillis())
+				.isEqualTo(deliveryTime);
 	}
 
 }
