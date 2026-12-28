@@ -5,11 +5,17 @@
 
 package org.springframework.rabbit.stream.support.converter;
 
+import java.time.Instant;
+import java.util.Date;
+
 import com.rabbitmq.stream.MessageHandler.Context;
 import com.rabbitmq.stream.Properties;
+import com.rabbitmq.stream.codec.QpidProtonCodec;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.rabbit.stream.support.StreamMessageProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +25,7 @@ import static org.mockito.Mockito.mock;
 /**
  * @author Gary Russell
  * @author Artem Bilan
+ * @author Kanaiya Thacker
  *
  * @since 2.4
  *
@@ -65,6 +72,39 @@ public class DefaultStreamMessageConverterTests {
 		msg = converter.toMessage(streamMessage, smp2);
 		assertThat(msg.getMessageProperties()).isSameAs(smp2);
 		assertThat(smp2).isEqualTo(smp);
+	}
+
+	@Test
+	void booleanHeaderIsMapped() {
+		assertThat(applicationProperty(true)).isEqualTo(true);
+	}
+
+	@Test
+	void dateHeaderIsMappedToTimestamp() {
+		Date date = new Date(1_800_000_000_123L);
+		assertThat(applicationProperty(date)).isEqualTo(date.getTime());
+	}
+
+	@Test
+	void unsupportedHeaderValuesAreMappedToStrings() {
+		Instant instant = Instant.ofEpochMilli(1_800_000_000_123L);
+		assertThat(applicationProperty(instant)).isEqualTo(instant.toString());
+		assertThat(applicationProperty(MessageDeliveryMode.PERSISTENT)).isEqualTo("PERSISTENT");
+		assertThat(applicationProperty(String.class)).isEqualTo("java.lang.String");
+	}
+
+	@Test
+	void nullHeaderIsSkipped() {
+		assertThat(applicationProperty(null)).isNull();
+	}
+
+	private static @Nullable Object applicationProperty(@Nullable Object headerValue) {
+		StreamMessageProperties properties = new StreamMessageProperties();
+		properties.setHeader("header", headerValue);
+		return new DefaultStreamMessageConverter(new QpidProtonCodec())
+				.fromMessage(new Message("body".getBytes(), properties))
+				.getApplicationProperties()
+				.get("header");
 	}
 
 }
