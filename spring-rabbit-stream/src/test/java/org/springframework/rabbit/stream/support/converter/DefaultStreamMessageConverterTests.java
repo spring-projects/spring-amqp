@@ -102,7 +102,7 @@ public class DefaultStreamMessageConverterTests {
 		StreamMessageProperties properties = new StreamMessageProperties();
 		properties.setHeader("header", headerValue);
 		return new DefaultStreamMessageConverter(new QpidProtonCodec())
-				.fromMessage(new Message("foo".getBytes(), properties))
+				.fromMessage(new Message("body".getBytes(), properties))
 				.getApplicationProperties()
 				.get("header");
 	}
