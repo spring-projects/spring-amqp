@@ -35,7 +35,7 @@ import static org.mockito.Mockito.verify;
 /**
  * @author Kanaiya Thacker
  *
- * @since 4.2.2
+ * @since 4.1.5
  */
 public class BatchingRabbitTemplateReleaseTests {
 
