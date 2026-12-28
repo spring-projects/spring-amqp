@@ -30,6 +30,7 @@ import org.springframework.scheduling.TaskScheduler;
  * <b>Experimental - APIs may change.</b>
  *
  * @author Gary Russell
+ * @author Kanaiya Thacker
  * @since 1.4.1
  *
  */
@@ -80,16 +81,17 @@ public class BatchingRabbitTemplate extends RabbitTemplate {
 				super.send(exchange, routingKey, message, correlationData);
 			}
 			else {
+				MessageBatch batch = this.batchingStrategy.addToBatch(exchange, routingKey, message);
 				if (this.scheduledTask != null) {
 					this.scheduledTask.cancel(false);
-				}
-				MessageBatch batch = this.batchingStrategy.addToBatch(exchange, routingKey, message);
-				if (batch != null) {
-					super.send(batch.exchange(), batch.routingKey(), batch.message(), null);
 				}
 				Date next = this.batchingStrategy.nextRelease();
 				if (next != null) {
 					this.scheduledTask = this.scheduler.schedule(this::releaseBatches, next.toInstant());
+				}
+				// Send after scheduling: if it fails, the messages still in the batch must be released
+				if (batch != null) {
+					super.send(batch.exchange(), batch.routingKey(), batch.message(), null);
 				}
 			}
 		}
