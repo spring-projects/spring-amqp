@@ -380,17 +380,20 @@ public class AsyncRabbitTemplate implements AsyncAmqpTemplate, ChannelAwareMessa
 			future.setConfirm(new CompletableFuture<>());
 		}
 		this.pending.put(correlationId, future);
-		if (this.container != null) {
-			this.template.send(exchange, routingKey, message, correlationData);
+		try {
+			if (this.container != null) {
+				this.template.send(exchange, routingKey, message, correlationData);
+			}
+			else {
+				sendDirect(future, exchange, routingKey, message, correlationData);
+			}
+			future.startTimer();
+			return future;
 		}
-		else {
-			Assert.notNull(this.directReplyToContainer, "'directReplyToContainer' cannot be null");
-			ChannelHolder channelHolder = this.directReplyToContainer.getChannelHolder();
-			future.setChannelHolder(channelHolder);
-			sendDirect(channelHolder.getChannel(), exchange, routingKey, message, correlationData);
+		catch (RuntimeException ex) {
+			cleanUpAfterSendFailure(future);
+			throw ex;
 		}
-		future.startTimer();
-		return future;
 	}
 
 	@Override
@@ -486,27 +489,42 @@ public class AsyncRabbitTemplate implements AsyncAmqpTemplate, ChannelAwareMessa
 
 		AsyncCorrelationData<C> correlationData = new AsyncCorrelationData<>(messagePostProcessor, responseType,
 				this.enableConfirms);
-		if (this.container != null) {
-			this.template.convertAndSend(exchange, routingKey, object, this.messagePostProcessor, correlationData);
+		try {
+			if (this.container != null) {
+				this.template.convertAndSend(exchange, routingKey, object, this.messagePostProcessor, correlationData);
+			}
+			else {
+				MessageConverter converter = this.template.getMessageConverter();
+				Message message = converter.toMessage(object, new MessageProperties());
+				message = this.messagePostProcessor.postProcessMessage(message, correlationData,
+						this.template.nullSafeExchange(exchange), this.template.nullSafeRoutingKey(routingKey));
+				sendDirect(correlationData.future, exchange, routingKey, message, correlationData);
+			}
+			RabbitConverterFuture<C> future = correlationData.future;
+			future.startTimer();
+			return future;
 		}
-		else {
-			MessageConverter converter = this.template.getMessageConverter();
-			Message message = converter.toMessage(object, new MessageProperties());
-			message = this.messagePostProcessor.postProcessMessage(message, correlationData,
-					this.template.nullSafeExchange(exchange), this.template.nullSafeRoutingKey(routingKey));
-			@SuppressWarnings("NullAway") // Dataflow analysis limitation
-			ChannelHolder channelHolder = this.directReplyToContainer.getChannelHolder();
-			correlationData.future.setChannelHolder(channelHolder);
-			sendDirect(channelHolder.getChannel(), exchange, routingKey, message, correlationData);
+		catch (RuntimeException ex) {
+			cleanUpAfterSendFailure(correlationData.future);
+			throw ex;
 		}
-		RabbitConverterFuture<C> future = correlationData.future;
-		future.startTimer();
-		return future;
 	}
 
-	private void sendDirect(Channel channel, @Nullable String exchange, @Nullable String routingKey, Message message,
-			@Nullable CorrelationData correlationData) {
+	private void cleanUpAfterSendFailure(@Nullable RabbitFuture<?> future) {
+		// Conversion or a user post-processor can fail before a future is registered.
+		if (future != null) {
+			this.pending.remove(future.getCorrelationId(), future);
+			releaseConsumer(future.getChannelHolder());
+		}
+	}
 
+	private void sendDirect(RabbitFuture<?> future, @Nullable String exchange, @Nullable String routingKey,
+			Message message, @Nullable CorrelationData correlationData) {
+
+		Assert.notNull(this.directReplyToContainer, "'directReplyToContainer' cannot be null");
+		ChannelHolder channelHolder = this.directReplyToContainer.getChannelHolder();
+		future.setChannelHolder(channelHolder);
+		Channel channel = channelHolder.getChannel();
 		message.getMessageProperties().setReplyTo(Address.AMQ_RABBITMQ_REPLY_TO);
 		try {
 			if (channel instanceof PublisherCallbackChannel) {
@@ -701,7 +719,6 @@ public class AsyncRabbitTemplate implements AsyncAmqpTemplate, ChannelAwareMessa
 			this.lock.lock();
 			try {
 				if (!this.running) {
-					this.pending.remove(future.getCorrelationId());
 					throw new IllegalStateException("'AsyncRabbitTemplate' must be started.");
 				}
 				return this.taskScheduler.schedule(

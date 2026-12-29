@@ -7,6 +7,7 @@ package org.springframework.amqp.rabbit;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -14,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,8 +25,11 @@ import java.util.function.BiConsumer;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.RetryingTest;
 
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Address;
 import org.springframework.amqp.core.AmqpMessageReturnedException;
 import org.springframework.amqp.core.AmqpReplyTimeoutException;
@@ -53,12 +58,17 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -285,6 +295,78 @@ public class AsyncRabbitTemplateTests {
 				.isInstanceOf(AmqpMessageReturnedException.class)
 				.extracting(cause -> ((AmqpMessageReturnedException) cause).getRoutingKey())
 				.isEqualTo(this.requests.getName() + "x");
+	}
+
+	@Test
+	void failedDirectSendReleasesConsumerForNextRequest() {
+		RabbitTemplate template = this.asyncDirectTemplate.getRabbitTemplate();
+		AmqpException failure = new AmqpException("Publish failed");
+		MessagePostProcessor processor = message -> {
+			throw failure;
+		};
+		template.addBeforePublishPostProcessors(processor);
+
+		assertThatExceptionOfType(AmqpException.class)
+				.isThrownBy(() -> this.asyncDirectTemplate.sendAndReceive(new Message(new byte[0])))
+				.withCause(failure);
+		assertThatExceptionOfType(AmqpException.class)
+				.isThrownBy(() -> this.asyncDirectTemplate.convertSendAndReceive("order"))
+				.withCause(failure);
+		assertThat(TestUtils.<Map<?, ?>>getPropertyValue(this.asyncDirectTemplate, "pending")).isEmpty();
+
+		template.removeBeforePublishPostProcessor(processor);
+		checkConverterResult(this.asyncDirectTemplate.convertSendAndReceive("order"), "ORDER");
+		assertThat(TestUtils.<AtomicInteger>getPropertyValue(this.asyncDirectTemplate,
+				"directReplyToContainer.consumerCount")).hasValue(1);
+	}
+
+	@Test
+	void failedSendWithFixedReplyQueueRemovesPendingRequests() {
+		AmqpException failure = new AmqpException("Publish failed");
+		this.asyncTemplate.getRabbitTemplate().addBeforePublishPostProcessors(message -> {
+			throw failure;
+		});
+
+		assertThatThrownBy(() -> this.asyncTemplate.sendAndReceive(new Message(new byte[0]))).isSameAs(failure);
+		assertThatThrownBy(() -> this.asyncTemplate.convertSendAndReceive("order")).isSameAs(failure);
+		assertThat(TestUtils.<Map<?, ?>>getPropertyValue(this.asyncTemplate, "pending")).isEmpty();
+	}
+
+	@Test
+	void failedChannelCheckoutRemovesPendingRequests() {
+		this.asyncDirectTemplate.stop();
+
+		assertThatIllegalStateException()
+				.isThrownBy(() -> this.asyncDirectTemplate.sendAndReceive(new Message(new byte[0])));
+		assertThatIllegalStateException().isThrownBy(() -> this.asyncDirectTemplate.convertSendAndReceive("order"));
+		assertThat(TestUtils.<Map<?, ?>>getPropertyValue(this.asyncDirectTemplate, "pending")).isEmpty();
+	}
+
+	@Test
+	void rejectedTimeoutTaskReleasesDirectReplyToConsumer() {
+		TaskScheduler scheduler = mock(TaskScheduler.class);
+		RejectedExecutionException failure = new RejectedExecutionException("Scheduler shut down");
+		given(scheduler.schedule(any(Runnable.class), any(Instant.class))).willThrow(failure);
+		this.asyncDirectTemplate.stop();
+		this.asyncDirectTemplate.setTaskScheduler(scheduler);
+		this.asyncDirectTemplate.start();
+
+		assertThatThrownBy(() -> this.asyncDirectTemplate.convertSendAndReceive("noReply")).isSameAs(failure);
+		assertThat(TestUtils.<Map<?, ?>>getPropertyValue(this.asyncDirectTemplate, "pending")).isEmpty();
+		assertThat(TestUtils.<Map<?, ?>>getPropertyValue(this.asyncDirectTemplate,
+				"directReplyToContainer.inUseConsumerChannels")).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void postProcessorFailureBeforeRegistrationPreservesException(boolean directReplyTo) {
+		AsyncRabbitTemplate template = directReplyTo ? this.asyncDirectTemplate : this.asyncTemplate;
+		AmqpException failure = new AmqpException("Request processing failed");
+
+		assertThatThrownBy(() -> template.convertSendAndReceive("order", message -> {
+			throw failure;
+		})).isSameAs(failure);
+		assertThat(TestUtils.<Map<?, ?>>getPropertyValue(template, "pending")).isEmpty();
 	}
 
 	@Test
