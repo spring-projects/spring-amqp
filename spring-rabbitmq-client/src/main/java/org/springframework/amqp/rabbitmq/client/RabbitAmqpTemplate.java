@@ -47,6 +47,7 @@ import org.springframework.util.StringUtils;
  * @author Artem Bilan
  * @author Robin Collard
  * @author WooSeung Kim
+ * @author Yingzi Zhang
  *
  * @since 4.0
  */
@@ -430,8 +431,13 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 	public <R, S> CompletableFuture<Boolean> receiveAndReply(String queueName, ReceiveAndReplyCallback<R, S> callback) {
 		CompletableFuture<Boolean> rpcFuture = new CompletableFuture<>();
 
+		AtomicBoolean messageReceived = new AtomicBoolean();
+
 		Consumer.MessageHandler consumerHandler =
 				(context, message) -> {
+					if (!messageReceived.compareAndSet(false, true)) {
+						return;
+					}
 					Message requestMessage = RabbitAmqpUtils.fromAmqpMessage(message, null);
 					try {
 						Object messageId = message.messageId();
