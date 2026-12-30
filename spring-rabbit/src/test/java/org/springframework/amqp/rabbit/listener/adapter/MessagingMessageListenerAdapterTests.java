@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import reactor.core.publisher.Mono;
 
 import org.springframework.amqp.core.AcknowledgeMode;
 import org.springframework.amqp.core.MessageProperties;
@@ -71,6 +72,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 /**
  * @author Stephane Nicoll
@@ -240,6 +242,67 @@ public class MessagingMessageListenerAdapterTests {
 		listener.setMessageConverter(new JacksonJsonMessageConverter());
 		listener.onMessageBatch(List.of(createOrderMessage()), mock());
 		assertThat(this.sample.batchPayloads).containsExactly(new Order("book"));
+	}
+
+	@Test
+	void asyncBatchAcksOnlyOutstandingDeliveries() throws Exception {
+		BatchMessagingMessageListenerAdapter listener = getBatchInstance("asyncOrderBatch");
+		listener.containerAckMode(AcknowledgeMode.MANUAL);
+		listener.setMessageConverter(new JacksonJsonMessageConverter());
+		Channel channel = mock();
+
+		listener.onMessageBatch(List.of(orderFragment(1, "book"), orderFragment(1, "pen"),
+				invalidOrder(2), orderFragment(3, "paper")), channel);
+
+		assertThat(this.sample.batchPayloads).containsExactly(new Order("book"), new Order("pen"), new Order("paper"));
+		verify(channel).basicReject(2, false);
+		verify(channel, never()).basicAck(anyLong(), anyBoolean());
+		this.sample.batchResult.complete(null);
+		verify(channel).basicAck(1, false);
+		verify(channel).basicAck(3, false);
+		verifyNoMoreInteractions(channel);
+	}
+
+	@Test
+	void asyncBatchAcksEachDeliveryOnceWhenListenerClearsMessages() throws Exception {
+		BatchMessagingMessageListenerAdapter listener = getBatchInstance("clearAmqpBatch");
+		listener.containerAckMode(AcknowledgeMode.MANUAL);
+		Channel channel = mock();
+
+		listener.onMessageBatch(new ArrayList<>(List.of(orderFragment(1, "book"), orderFragment(1, "pen"),
+				orderFragment(2, "paper"))), channel);
+
+		verify(channel).basicAck(1, false);
+		verify(channel).basicAck(2, false);
+		verifyNoMoreInteractions(channel);
+	}
+
+	@Test
+	void asyncBatchFailureRejectsEachDeliveryOnce() throws Exception {
+		BatchMessagingMessageListenerAdapter listener = getBatchInstance("asyncOrderBatch");
+		listener.containerAckMode(AcknowledgeMode.MANUAL);
+		listener.setMessageConverter(new JacksonJsonMessageConverter());
+		Channel channel = mock();
+
+		listener.onMessageBatch(List.of(orderFragment(1, "book"), invalidOrder(1), invalidOrder(1),
+				orderFragment(2, "paper"), orderFragment(2, "pen")), channel);
+		this.sample.batchResult.completeExceptionally(new IllegalStateException("Order processing failed"));
+
+		verify(channel).basicReject(1, false);
+		verify(channel).basicReject(2, true);
+		verifyNoMoreInteractions(channel);
+	}
+
+	@Test
+	void monoBatchAcksDebatchedAmqpMessagesOnce() throws Exception {
+		BatchMessagingMessageListenerAdapter listener = getBatchInstance("asyncAmqpBatch");
+		listener.containerAckMode(AcknowledgeMode.MANUAL);
+		Channel channel = mock();
+
+		listener.onMessageBatch(List.of(orderFragment(1, "book"), orderFragment(1, "pen")), channel);
+
+		verify(channel).basicAck(1, false);
+		verifyNoMoreInteractions(channel);
 	}
 
 	@Test
@@ -710,6 +773,21 @@ public class MessagingMessageListenerAdapterTests {
 		return message;
 	}
 
+	private static org.springframework.amqp.core.Message orderFragment(long tag, String item) {
+		return orderMessage(tag, "{\"item\":\"" + item + "\"}");
+	}
+
+	private static org.springframework.amqp.core.Message invalidOrder(long tag) {
+		return orderMessage(tag, "invalid");
+	}
+
+	private static org.springframework.amqp.core.Message orderMessage(long tag, String json) {
+		org.springframework.amqp.core.Message message = MessageTestUtils.createTextMessage(json);
+		message.getMessageProperties().setContentType("application/json");
+		message.getMessageProperties().setDeliveryTag(tag);
+		return message;
+	}
+
 	private void initializeFactory(DefaultMessageHandlerMethodFactory factory) {
 		factory.setBeanFactory(new StaticListableBeanFactory());
 		factory.afterPropertiesSet();
@@ -720,6 +798,8 @@ public class MessagingMessageListenerAdapterTests {
 		private Object payload;
 
 		private List<Object> batchPayloads;
+
+		private final CompletableFuture<Void> batchResult = new CompletableFuture<>();
 
 		private AmqpMessageHeaderAccessor headerAccessor;
 
@@ -825,6 +905,20 @@ public class MessagingMessageListenerAdapterTests {
 		@SuppressWarnings("unused")
 		public void withOrderBatchAndHeaderAccessor(List<Order> orders, MessageHeaderAccessor headerAccessor) {
 			this.batchPayloads = new ArrayList<>(orders);
+		}
+
+		public CompletableFuture<Void> asyncOrderBatch(List<Order> orders) {
+			this.batchPayloads = new ArrayList<>(orders);
+			return this.batchResult;
+		}
+
+		public CompletableFuture<Void> clearAmqpBatch(List<org.springframework.amqp.core.Message> orders) {
+			orders.clear();
+			return CompletableFuture.completedFuture(null);
+		}
+
+		public Mono<Void> asyncAmqpBatch(List<org.springframework.amqp.core.Message> orders) {
+			return Mono.empty();
 		}
 
 	}

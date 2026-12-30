@@ -8,7 +8,9 @@ package org.springframework.amqp.rabbit.listener.adapter;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 import com.rabbitmq.client.Channel;
@@ -65,6 +67,7 @@ public class BatchMessagingMessageListenerAdapter extends MessagingMessageListen
 	@Override
 	public void onMessageBatch(List<org.springframework.amqp.core.Message> messages, @Nullable Channel channel) {
 		Message<?> converted;
+		Set<Long> handledTags = new HashSet<>();
 		if (this.messagingMessageConverter.isAmqpMessageList()) {
 			converted = new GenericMessage<>(messages);
 		}
@@ -77,9 +80,13 @@ public class BatchMessagingMessageListenerAdapter extends MessagingMessageListen
 				}
 				catch (MessageConversionException e) {
 					this.logger.error("Could not convert incoming message", e);
+					long tag = message.getMessageProperties().getDeliveryTag();
+					if (!handledTags.add(tag)) {
+						continue;
+					}
 					try {
 						Assert.notNull(channel, "'channel' cannot be null");
-						channel.basicReject(message.getMessageProperties().getDeliveryTag(), false);
+						channel.basicReject(tag, false);
 					}
 					catch (Exception ex) {
 						this.logger.error("Failed to reject message with conversion error", ex);
@@ -99,7 +106,7 @@ public class BatchMessagingMessageListenerAdapter extends MessagingMessageListen
 			}
 		}
 		try {
-			invokeHandlerAndProcessResult(messages, channel, converted);
+			invokeHandlerAndProcessResult(messages, channel, converted, handledTags);
 		}
 		catch (Exception e) {
 			throw RabbitExceptionTranslator.convertRabbitAccessException(e);
@@ -107,15 +114,23 @@ public class BatchMessagingMessageListenerAdapter extends MessagingMessageListen
 	}
 
 	private void invokeHandlerAndProcessResult(List<org.springframework.amqp.core.Message> amqpMessages,
-			@Nullable Channel channel, Message<?> message) {
+			@Nullable Channel channel, Message<?> message, Set<Long> handledTags) {
 
 		if (logger.isDebugEnabled()) {
 			logger.debug("Processing [" + message + "]");
 		}
+		// Snapshot outstanding deliveries before the listener can modify the message list.
+		// Fragments of a producer batch share a delivery tag, possibly already rejected during conversion.
+		List<org.springframework.amqp.core.Message> deliveries = new ArrayList<>(amqpMessages.size());
+		for (org.springframework.amqp.core.Message request : amqpMessages) {
+			if (handledTags.add(request.getMessageProperties().getDeliveryTag())) {
+				deliveries.add(request);
+			}
+		}
 		InvocationResult result = invokeHandler(channel, message, true,
 				amqpMessages.toArray(new org.springframework.amqp.core.Message[0]));
 		if (result.getReturnValue() != null) {
-			handleResult(result, amqpMessages, channel);
+			handleResult(result, deliveries, channel);
 		}
 		else {
 			logger.trace("No result object given - no result to handle");
