@@ -119,16 +119,17 @@ public class BatchMessagingMessageListenerAdapter extends MessagingMessageListen
 		if (logger.isDebugEnabled()) {
 			logger.debug("Processing [" + message + "]");
 		}
+		// Snapshot outstanding deliveries before the listener can modify the message list.
+		// Fragments of a producer batch share a delivery tag, possibly already rejected during conversion.
+		List<org.springframework.amqp.core.Message> deliveries = new ArrayList<>(amqpMessages.size());
+		for (org.springframework.amqp.core.Message request : amqpMessages) {
+			if (handledTags.add(request.getMessageProperties().getDeliveryTag())) {
+				deliveries.add(request);
+			}
+		}
 		InvocationResult result = invokeHandler(channel, message, true,
 				amqpMessages.toArray(new org.springframework.amqp.core.Message[0]));
 		if (result.getReturnValue() != null) {
-			// Fragments of a producer batch share a delivery tag, possibly already rejected during conversion.
-			List<org.springframework.amqp.core.Message> deliveries = new ArrayList<>(amqpMessages.size());
-			for (org.springframework.amqp.core.Message request : amqpMessages) {
-				if (handledTags.add(request.getMessageProperties().getDeliveryTag())) {
-					deliveries.add(request);
-				}
-			}
 			handleResult(result, deliveries, channel);
 		}
 		else {

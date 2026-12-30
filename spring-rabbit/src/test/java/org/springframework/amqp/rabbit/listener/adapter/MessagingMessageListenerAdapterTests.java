@@ -264,6 +264,20 @@ public class MessagingMessageListenerAdapterTests {
 	}
 
 	@Test
+	void asyncBatchAcksEachDeliveryOnceWhenListenerClearsMessages() throws Exception {
+		BatchMessagingMessageListenerAdapter listener = getBatchInstance("clearAmqpBatch");
+		listener.containerAckMode(AcknowledgeMode.MANUAL);
+		Channel channel = mock();
+
+		listener.onMessageBatch(new ArrayList<>(List.of(orderFragment(1, "book"), orderFragment(1, "pen"),
+				orderFragment(2, "paper"))), channel);
+
+		verify(channel).basicAck(1, false);
+		verify(channel).basicAck(2, false);
+		verifyNoMoreInteractions(channel);
+	}
+
+	@Test
 	void asyncBatchFailureRejectsEachDeliveryOnce() throws Exception {
 		BatchMessagingMessageListenerAdapter listener = getBatchInstance("asyncOrderBatch");
 		listener.containerAckMode(AcknowledgeMode.MANUAL);
@@ -896,6 +910,11 @@ public class MessagingMessageListenerAdapterTests {
 		public CompletableFuture<Void> asyncOrderBatch(List<Order> orders) {
 			this.batchPayloads = new ArrayList<>(orders);
 			return this.batchResult;
+		}
+
+		public CompletableFuture<Void> clearAmqpBatch(List<org.springframework.amqp.core.Message> orders) {
+			orders.clear();
+			return CompletableFuture.completedFuture(null);
 		}
 
 		public Mono<Void> asyncAmqpBatch(List<org.springframework.amqp.core.Message> orders) {
