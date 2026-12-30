@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -62,6 +64,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -69,6 +72,7 @@ import static org.mockito.Mockito.verify;
  * @author Gary Russell
  * @author Artem Bilan
  * @author Alexei Sischin
+ * @author WooSeung Kim
  *
  * @since 2.0
  *
@@ -676,6 +680,114 @@ public class DirectMessageListenerContainerMockTests {
 		container.stop();
 		assertActiveConsumerCount(container, 0);
 		assertConsumersByQueue(container, 0);
+	}
+
+	@Test
+	void monitorDoesNotRepeatDeferredAckInProgress() throws Exception {
+		ChannelProxy channel = mock();
+		AtomicInteger monitorRuns = new AtomicInteger();
+		AtomicReference<Consumer> consumer = new AtomicReference<>();
+		DirectMessageListenerContainer container = deferredAcksContainer(channel, consumer, monitorRuns);
+		container.setMessagesPerAck(2);
+		container.setMonitorInterval(10);
+		AtomicBoolean firstAck = new AtomicBoolean(true);
+		willAnswer(i -> {
+			if (firstAck.getAndSet(false)) {
+				// the second run starts during this ack, so it has to pass this consumer to complete
+				int runs = monitorRuns.get();
+				await().until(() -> monitorRuns.get() >= runs + 2);
+			}
+			return null;
+		}).given(channel).basicAck(2L, true);
+		container.start();
+
+		await().until(() -> consumer.get() != null);
+		consumer.get().handleDelivery("consumerTag", envelope(1), new BasicProperties(), new byte[1]);
+		consumer.get().handleDelivery("consumerTag", envelope(2), new BasicProperties(), new byte[1]);
+		container.stop();
+		verify(channel).basicAck(2L, true);
+	}
+
+	@Test
+	void deliveryDuringMonitorAckIsStillAcked() throws Exception {
+		ChannelProxy channel = mock();
+		AtomicReference<Consumer> consumer = new AtomicReference<>();
+		DirectMessageListenerContainer container = deferredAcksContainer(channel, consumer, new AtomicInteger());
+		container.setMessagesPerAck(10);
+		container.setAckTimeout(1);
+		container.setMonitorInterval(10);
+		willAnswer(i -> {
+			CompletableFuture<Void> delivery = CompletableFuture.runAsync(() -> {
+				try {
+					consumer.get().handleDelivery("consumerTag", envelope(2), new BasicProperties(), new byte[1]);
+				}
+				catch (IOException ex) {
+					throw new IllegalStateException(ex);
+				}
+			});
+			ReentrantLock lock = TestUtils.getPropertyValue(consumer.get(), "lock");
+			await().until(() -> delivery.isDone() || lock.hasQueuedThreads());
+			return null;
+		}).given(channel).basicAck(1L, true);
+		container.start();
+
+		await().until(() -> consumer.get() != null);
+		consumer.get().handleDelivery("consumerTag", envelope(1), new BasicProperties(), new byte[1]);
+		verify(channel, timeout(10_000)).basicAck(2L, true);
+		container.stop();
+	}
+
+	@Test
+	void deferredAckIsNotRepeatedWhenAckListenerRemovesQueue() throws Exception {
+		ChannelProxy channel = mock();
+		AtomicReference<Consumer> consumer = new AtomicReference<>();
+		DirectMessageListenerContainer container = deferredAcksContainer(channel, consumer, new AtomicInteger());
+		container.setMessagesPerAck(2);
+		container.setMessageAckListener((success, deliveryTag, cause) -> container.removeQueueNames("test"));
+		container.start();
+
+		await().until(() -> consumer.get() != null);
+		consumer.get().handleDelivery("consumerTag", envelope(1), new BasicProperties(), new byte[1]);
+		consumer.get().handleDelivery("consumerTag", envelope(2), new BasicProperties(), new byte[1]);
+		verify(channel).basicCancel("consumerTag");
+		verify(channel).basicAck(2L, true);
+		container.stop();
+	}
+
+	private static DirectMessageListenerContainer deferredAcksContainer(ChannelProxy channel,
+			AtomicReference<Consumer> consumer, AtomicInteger monitorRuns) throws IOException {
+
+		ConnectionFactory connectionFactory = mock();
+		Connection connection = mock();
+		given(connectionFactory.createConnection()).willReturn(connection);
+		given(connection.createChannel(anyBoolean())).willReturn(channel);
+		AutorecoveringChannel rabbitChannel = mock();
+		given(channel.getTargetChannel()).willReturn(rabbitChannel);
+		given(channel.isOpen()).willReturn(true);
+		given(channel.queueDeclarePassive(anyString())).willAnswer(i -> mock(AMQP.Queue.DeclareOk.class));
+		willAnswer(i -> {
+			consumer.set(i.getArgument(6));
+			return "consumerTag";
+		}).given(channel)
+				.basicConsume(anyString(), anyBoolean(), anyString(), anyBoolean(), anyBoolean(),
+						anyMap(), any(Consumer.class));
+		willAnswer(i -> {
+			consumer.get().handleCancelOk("consumerTag");
+			return null;
+		}).given(channel).basicCancel("consumerTag");
+
+		DirectMessageListenerContainer container = new DirectMessageListenerContainer(connectionFactory) {
+
+			@Override
+			protected void processMonitorTask() {
+				monitorRuns.incrementAndGet();
+			}
+
+		};
+		container.setQueueNames("test");
+		container.setMessageListener(m -> {
+		});
+		return container;
 	}
 
 	private static DirectMessageListenerContainer buildContainerForReconnectionTest(
