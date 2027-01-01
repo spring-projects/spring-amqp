@@ -98,7 +98,7 @@ public class SuperStreamConfigurationTests {
 				it -> {
 					Assertions.assertTrue(it.getName().startsWith(finalName));
 					Assertions.assertEquals(maxAge, it.getArguments().get("x-max-age"));
-					Assertions.assertEquals(maxLength, it.getArguments().get("max-length-bytes"));
+					Assertions.assertEquals(maxLength, it.getArguments().get("x-max-length-bytes"));
 					Assertions.assertEquals(initialClusterSize, it.getArguments().get("x-initial-cluster-size"));
 					Assertions.assertEquals(maxSegmentsSize, it.getArguments().get("x-stream-max-segment-size-bytes"));
 					Assertions.assertEquals(testArgValue, it.getArguments().get(testArgName));
