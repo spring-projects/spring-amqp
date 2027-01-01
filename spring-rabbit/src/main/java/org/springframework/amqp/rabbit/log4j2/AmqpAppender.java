@@ -42,6 +42,7 @@ import org.apache.logging.log4j.core.config.plugins.PluginBuilderAttribute;
 import org.apache.logging.log4j.core.config.plugins.PluginBuilderFactory;
 import org.apache.logging.log4j.core.config.plugins.PluginConfiguration;
 import org.apache.logging.log4j.core.config.plugins.PluginElement;
+import org.apache.logging.log4j.core.impl.Log4jLogEvent;
 import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.apache.logging.log4j.core.util.Integers;
 import org.jspecify.annotations.Nullable;
@@ -88,6 +89,7 @@ import org.springframework.util.StringUtils;
  * @author Francesco Scipioni
  * @author Stephane Nicoll
  * @author Amlan Mishra
+ * @author Yingzi Zhang
  *
  * @since 1.6
  */
@@ -178,7 +180,9 @@ public class AmqpAppender extends AbstractAppender {
 
 	@Override
 	public void append(LogEvent event) {
-		Event appenderEvent = new Event(event, event.getContextData().toMap());
+		// Log4j can reuse the event after this method returns
+		LogEvent logEvent = this.manager.async ? Log4jLogEvent.createMemento(event) : event;
+		Event appenderEvent = new Event(logEvent, logEvent.getContextData().toMap());
 		if (this.manager.async) {
 			this.events.add(appenderEvent);
 		}

@@ -193,9 +193,7 @@ Starting with versions 1.6.10 and 1.7.3, by default, the log4j2 appender publish
 This is because Log4j 2 does not, by default, create thread-safe events.
 If the broker is down, the `maxSenderRetries` is used to retry, with no delay between retries.
 If you wish to restore the previous behavior of publishing the messages on separate threads (`senderPoolSize`), you can set the `async` property to `true`.
-However, you also need to configure Log4j 2 to use the `DefaultLogEventFactory` instead of the `ReusableLogEventFactory`.
-One way to do that is to set the system property `-Dlog4j2.enable.threadlocals=false`.
-If you use asynchronous publishing with the `ReusableLogEventFactory`, events have a high likelihood of being corrupted due to cross-talk.
+The appender then queues a copy of each event, so you do not need to configure Log4j 2 to use the `DefaultLogEventFactory` instead of the `ReusableLogEventFactory`.
 ====
 
 [[logback-appender]]
