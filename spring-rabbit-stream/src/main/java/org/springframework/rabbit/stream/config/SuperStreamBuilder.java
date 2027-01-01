@@ -69,7 +69,7 @@ public class SuperStreamBuilder {
 	 * @return the builder
 	 */
 	public SuperStreamBuilder maxLength(long bytes) {
-		return withArgument("max-length-bytes", bytes);
+		return withArgument("x-max-length-bytes", bytes);
 	}
 
 	/**
