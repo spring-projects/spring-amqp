@@ -48,6 +48,7 @@ import org.springframework.util.StringUtils;
  * @author Robin Collard
  * @author WooSeung Kim
  * @author Yingzi Zhang
+ * @author Ngoc Nhan
  *
  * @since 4.0
  */
@@ -358,7 +359,7 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 						.messageHandler((context, message) -> {
 							if (messageReceived.compareAndSet(false, true)) {
 								context.accept();
-								messageFuture.complete(RabbitAmqpUtils.fromAmqpMessage(message, null));
+								messageFuture.complete(RabbitAmqpUtils.fromAmqpMessage(message, null, queueName));
 							}
 						})
 						.build();
@@ -436,9 +437,10 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 		Consumer.MessageHandler consumerHandler =
 				(context, message) -> {
 					if (!messageReceived.compareAndSet(false, true)) {
+
 						return;
 					}
-					Message requestMessage = RabbitAmqpUtils.fromAmqpMessage(message, null);
+					Message requestMessage = RabbitAmqpUtils.fromAmqpMessage(message, null, message.replyTo());
 					try {
 						Object messageId = message.messageId();
 						Assert.notNull(messageId,
@@ -571,10 +573,9 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 
 		// The default reply-to queue, or the one supplied in the message.
 		// Otherwise, the Requester generates one as exclusive and auto-delete.
-		String replyToQueue = this.defaultReplyToQueue;
-		if (StringUtils.hasText(replyTo)) {
-			replyToQueue = replyTo;
-		}
+		String replyToQueue = StringUtils.hasText(replyTo)
+				? replyTo
+				: this.defaultReplyToQueue;
 
 		Requester rpcClient =
 				this.connectionFactory.getConnection()
@@ -589,7 +590,7 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 					toAmqpMessage(exchange, routingKey, queue, message, rpcClient::message);
 
 			return rpcClient.publish(amqpMessage)
-					.thenApply((reply) -> RabbitAmqpUtils.fromAmqpMessage(reply, null))
+					.thenApply((reply) -> RabbitAmqpUtils.fromAmqpMessage(reply, null, replyToQueue))
 					.orTimeout(this.completionTimeout.toMillis(), TimeUnit.MILLISECONDS)
 					.whenComplete((replyMessage, exception) -> rpcClient.close())
 					.copy();
