@@ -436,7 +436,11 @@ public class RabbitAmqpTemplate implements AsyncAmqpTemplate, DisposableBean {
 
 		Consumer.MessageHandler consumerHandler =
 				(context, message) -> {
-					Message requestMessage = RabbitAmqpUtils.fromAmqpMessage(message, null);
+					if (!messageReceived.compareAndSet(false, true)) {
+
+						return;
+					}
+					Message requestMessage = RabbitAmqpUtils.fromAmqpMessage(message, null, message.replyTo());
 					try {
 						Object messageId = message.messageId();
 						Assert.notNull(messageId,
